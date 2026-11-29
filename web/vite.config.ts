@@ -70,7 +70,9 @@ export default defineConfig({
             handler: 'NetworkFirst',
             options: {
               cacheName: 'jobvr-api',
-              // A dead subway signal can hang a request for a minute; fall back after 6 s
+              // A dead subway signal can hang a request for a minute; fall back after 6 s.
+              // The app refuses the saved copy for 30 s after a write (`noteWrite` in
+              // src/lib/api.ts), so a slow refetch can't bring back what was just changed
               networkTimeoutSeconds: 6,
               expiration: { maxEntries: 60, maxAgeSeconds: 7 * 24 * 60 * 60 },
               cacheableResponse: { statuses: [200] },

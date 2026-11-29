@@ -3,7 +3,7 @@ import { noteResponse } from './use-online'
 
 export const api = createClient(window.location.origin)
 
-export class ApiError extends Error {
+class ApiError extends Error {
   readonly status: number
 
   constructor(status: number, message: string) {
@@ -11,6 +11,21 @@ export class ApiError extends Error {
     this.name = 'ApiError'
     this.status = status
   }
+}
+
+/**
+ * A read the service worker answered from its saved copy (it marks those
+ * X-Jobvr-Offline) predates any write made since. Right after a write, such a
+ * copy would put back what the write changed (a Saved row reappearing), so for
+ * a while it's refused: the query keeps what it shows until a later refetch.
+ */
+const FRESH_WRITE_MS = 30_000
+let lastWrite = Number.NEGATIVE_INFINITY
+const UNREACHABLE = 'Can’t reach jobvr. Check your connection or Tailscale.'
+
+/** Called as every mutation starts and settles (see main.tsx). */
+export function noteWrite() {
+  lastWrite = Date.now()
 }
 
 type JsonOf<R> = R extends { json(): Promise<infer J> } ? J : never
@@ -24,10 +39,14 @@ export async function unwrap<R extends { json(): Promise<unknown>; status: numbe
   try {
     res = await call
   } catch {
-    throw new ApiError(0, 'Can’t reach jobvr. Check your connection or Tailscale.')
+    throw new ApiError(0, UNREACHABLE)
   }
   const headers = (res as unknown as { headers?: Headers }).headers
-  noteResponse(headers?.get('X-Jobvr-Offline') === '1')
+  const fromCache = headers?.get('X-Jobvr-Offline') === '1'
+  noteResponse(fromCache)
+  if (fromCache && Date.now() - lastWrite < FRESH_WRITE_MS) {
+    throw new ApiError(0, UNREACHABLE)
+  }
   let body: unknown
   try {
     body = await res.json()
