@@ -28,6 +28,12 @@ import {
  * or search in flight still finishes); the rest waits for the next tick.
  */
 export const UPKEEP_BUDGET_MS = 60_000;
+/**
+ * A tick still running after this long is hung (a request or query that never
+ * settles), far past the poll's 5-minute budget and the upkeep budgets. Nothing
+ * else would end it: every later tick is skipped and no poll runs again.
+ */
+export const STUCK_TICK_MS = 30 * 60_000;
 
 export interface SchedulerOptions {
   database: Database;
@@ -38,6 +44,8 @@ export interface SchedulerOptions {
   /** Rates new companies' tiers; unset or null without OPENAI_API_KEY. */
   tierRater?: TierRater | null;
   tierState?: AutoTierState;
+  /** Called once when a tick hangs past STUCK_TICK_MS: restart the process (Docker brings it back). */
+  onStuck?: () => void;
 }
 
 /**
@@ -60,6 +68,7 @@ export const startScheduler = (options: SchedulerOptions) => {
   const listBoardAttempts = new Map<string, number>();
   const tierState = options.tierState ?? createAutoTierState();
   let running: number | null = null;
+  let stuckReported = false;
   let current: Promise<void> = Promise.resolve();
   const stopping = new AbortController();
   const startedAt = new Date();
@@ -76,9 +85,19 @@ export const startScheduler = (options: SchedulerOptions) => {
   const runTick = async () => {
     if (stopping.signal.aborted) return;
     if (running !== null) {
+      const runningForMs = performance.now() - running;
+      if (runningForMs >= STUCK_TICK_MS && options.onStuck && !stuckReported) {
+        stuckReported = true;
+        log.error(
+          { runningForMs: Math.round(runningForMs) },
+          `a tick has hung for ${formatDuration(runningForMs)}; restarting so polls resume`,
+        );
+        options.onStuck();
+        return;
+      }
       log.warn(
-        { runningForMs: Math.round(performance.now() - running) },
-        `tick skipped: the previous tick is still running after ${formatDuration(performance.now() - running)}`,
+        { runningForMs: Math.round(runningForMs) },
+        `tick skipped: the previous tick is still running after ${formatDuration(runningForMs)}`,
       );
       return;
     }

@@ -5,8 +5,8 @@ import {
   type SourceAdapter,
   schema,
 } from "@jobvr/core";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { startScheduler } from "@/scheduler";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { STUCK_TICK_MS, startScheduler } from "@/scheduler";
 import { setupTestDeps } from "./helpers";
 
 const silent = {
@@ -100,6 +100,53 @@ describe("scheduler", () => {
     await tick;
     expect(performance.now() - t0).toBeLessThan(1_000);
     await ctx.database.db.delete(schema.companies);
+  });
+
+  it("asks for a restart once when a tick hangs past STUCK_TICK_MS", async () => {
+    let started!: () => void;
+    const fetching = new Promise<void>((r) => {
+      started = r;
+    });
+    let release!: () => void;
+    // Never settles on its own, not even when aborted: what a hung request looks like
+    const stuck: SourceAdapter = {
+      id: "simplify",
+      label: "SimplifyJobs",
+      kind: "aggregator",
+      idPrefix: "sj",
+      concurrency: 1,
+      fetch: () =>
+        new Promise((resolve) => {
+          started();
+          release = () => resolve({ status: "not_modified" });
+        }),
+    };
+    const onStuck = vi.fn();
+    // An earlier test's tick polled: make this one due
+    await ctx.database.db.update(schema.settings).set({ lastPollAt: null });
+    const scheduler = startScheduler({
+      database: ctx.database,
+      registry: [stuck],
+      publicUrl: "http://localhost:5173",
+      logger: silent as never,
+      onStuck,
+    });
+    const tick = scheduler.tick();
+    await fetching;
+    await scheduler.tick();
+    expect(onStuck).not.toHaveBeenCalled();
+    const now = performance.now();
+    const clock = vi.spyOn(performance, "now").mockReturnValue(now + STUCK_TICK_MS + 1);
+    try {
+      await scheduler.tick();
+      await scheduler.tick();
+      expect(onStuck).toHaveBeenCalledTimes(1);
+    } finally {
+      clock.mockRestore();
+      release();
+      await tick;
+      await scheduler.stop();
+    }
   });
 
   it("logs a crashing task and still runs the ones after it", async () => {

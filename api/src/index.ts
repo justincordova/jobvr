@@ -101,6 +101,8 @@ const scheduler = env.SCHEDULER_ENABLED
       logger,
       tierRater,
       tierState,
+      // Exits through the shutdown's hard stop (the hung tick never finishes); Docker restarts it
+      onStuck: () => shutdown("hung scheduler tick"),
     })
   : null;
 
@@ -142,10 +144,10 @@ server.on("error", (err: NodeJS.ErrnoException) => {
 
 let shuttingDown = false;
 
-const shutdown = (signal: NodeJS.Signals): void => {
+function shutdown(reason: NodeJS.Signals | "hung scheduler tick"): void {
   if (shuttingDown) return;
   shuttingDown = true;
-  log.info({ signal }, `${signal} received, shutting down`);
+  log.info({ reason }, `${reason} received, shutting down`);
 
   // Hard stop if in-flight requests (or anything else) outlive the grace period
   setTimeout(() => {
@@ -163,7 +165,7 @@ const shutdown = (signal: NodeJS.Signals): void => {
     await database.close().catch(() => {});
     exit(err ? 1 : 0);
   });
-};
+}
 
 process.once("SIGINT", shutdown);
 process.once("SIGTERM", shutdown);
