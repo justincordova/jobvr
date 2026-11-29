@@ -129,6 +129,9 @@ export const createHttpClient = (deps: HttpClientDeps = {}): HttpClient => {
       if (options.signal?.aborted) throw new HttpError("Aborted");
       const timeoutResult = timedOut();
       if (timeoutResult) return timeoutResult;
+      if (timeout.aborted) {
+        return { retryable: true, error: new HttpError(`Timed out after ${limitMs} ms: ${url}`) };
+      }
       const message = err instanceof Error ? err.message : String(err);
       return { retryable: true, error: new HttpError(`Network error: ${message}`) };
     }
@@ -153,8 +156,12 @@ export const createHttpClient = (deps: HttpClientDeps = {}): HttpClient => {
         if (options.signal?.aborted) throw new HttpError("Aborted");
         const timeoutResult = timedOut();
         if (timeoutResult) return timeoutResult;
+        // Named like any timeout, so outage detection counts it as transient
+        if (timeout.aborted) {
+          return { retryable: true, error: new HttpError(`Timed out after ${limitMs} ms: ${url}`) };
+        }
         const message = err instanceof Error ? err.message : String(err);
-        // Timeouts while streaming are transient; invalid JSON is not
+        // Invalid JSON is not transient
         return {
           retryable: !(err instanceof SyntaxError),
           error: new HttpError(`Invalid response: ${message}`),

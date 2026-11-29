@@ -87,7 +87,8 @@ describe("http client", () => {
       return json({ ok: true });
     }) as unknown as typeof fetch;
     const client = createHttpClient({ fetch: slow, timeoutMs: 20, sleep: async () => {} });
-    await expect(client.getJson("https://x.test")).rejects.toThrow(/Network error/);
+    // Named a timeout (transient for outage detection), not a network error
+    await expect(client.getJson("https://x.test")).rejects.toThrow(/^Timed out after 20 ms/);
     expect(await client.getJson("https://x.test", { timeoutMs: 1_000 })).toMatchObject({
       status: "ok",
     });
