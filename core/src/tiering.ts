@@ -169,9 +169,18 @@ export interface AutoTierState {
   failures: Map<string, number>;
   /** When "cap reached" was last logged (once a day is enough). */
   capLoggedAt?: number;
+  /**
+   * Companies a run is rating right now: adding a company rates it at once while the
+   * scheduler's run may pick it too, and two calls would spend the cap twice.
+   */
+  inFlight?: Set<string>;
 }
 
-export const createAutoTierState = (): AutoTierState => ({ calls: [], failures: new Map() });
+export const createAutoTierState = (): AutoTierState => ({
+  calls: [],
+  failures: new Map(),
+  inFlight: new Set(),
+});
 
 export interface AutoTierOptions {
   database: Database;
@@ -247,6 +256,7 @@ export const runAutoTier = async (
       )
       .orderBy(companies.createdAt)
   ).filter((c) => {
+    if (state.inFlight?.has(c.id)) return false;
     const failedAt = state.failures.get(c.id);
     return failedAt === undefined || now.getTime() - failedAt >= AUTO_TIER_RETRY_MS;
   });
@@ -277,92 +287,99 @@ export const runAutoTier = async (
   const merged: string[] = [];
   const started = performance.now();
   const batch = pending.slice(0, Math.min(left, AUTO_TIER_PER_RUN));
-  for (const [i, c] of batch.entries()) {
-    if (options.signal?.aborted) break;
-    if (options.budgetMs !== undefined && performance.now() - started >= options.budgetMs) {
-      log.debug(
-        { budgetMs: options.budgetMs, waiting: batch.length - i },
-        `rating time budget used up; ${batch.length - i} compan${batch.length - i === 1 ? "y waits" : "ies wait"} for the next run`,
-      );
-      break;
-    }
-    // Only a company auto-add created can be folded into another
-    const mergeable = isAutoAdded(c);
-    const titles = await db
-      .selectDistinct({ title: jobs.title, effectiveAt: jobs.effectiveAt })
-      .from(jobs)
-      .where(eq(jobs.companyId, c.id))
-      .orderBy(desc(jobs.effectiveAt))
-      .limit(TITLES_SENT * 2);
-    state.calls.push(now.getTime());
-    try {
-      const rating = await rater.rate(
-        {
-          name: c.name,
-          careersUrl: c.careersUrl,
-          titles: [...new Set(titles.map((t) => t.title))].slice(0, TITLES_SENT),
-          knownCompanies: mergeable ? known.filter((k) => k.id !== c.id).map((k) => k.name) : [],
-        },
-        { signal: options.signal },
-      );
-      state.failures.delete(c.id);
-      const same = mergeable ? rating.sameAs?.toLowerCase() : undefined;
-      const target = same && known.find((k) => k.id !== c.id && k.name.toLowerCase() === same);
-      const why = !same
-        ? null
-        : !target
-          ? `"${rating.sameAs}" isn't on the list`
-          : mergeRejection(c, target);
-      if (same && why) {
-        log.info(
-          { company: c.name, sameAs: rating.sameAs, model: rater.model },
-          `kept ${c.name} as its own company: the AI said it's ${rating.sameAs}, but ${why}`,
+  state.inFlight ??= new Set();
+  const claimed = state.inFlight;
+  for (const c of batch) claimed.add(c.id);
+  try {
+    for (const [i, c] of batch.entries()) {
+      if (options.signal?.aborted) break;
+      if (options.budgetMs !== undefined && performance.now() - started >= options.budgetMs) {
+        log.debug(
+          { budgetMs: options.budgetMs, waiting: batch.length - i },
+          `rating time budget used up; ${batch.length - i} compan${batch.length - i === 1 ? "y waits" : "ies wait"} for the next run`,
         );
+        break;
       }
-      if (target && !why) {
-        try {
-          await mergeCompanyInto(db, c.id, target.id);
-          merged.push(c.name);
+      // Only a company auto-add created can be folded into another
+      const mergeable = isAutoAdded(c);
+      const titles = await db
+        .selectDistinct({ title: jobs.title, effectiveAt: jobs.effectiveAt })
+        .from(jobs)
+        .where(eq(jobs.companyId, c.id))
+        .orderBy(desc(jobs.effectiveAt))
+        .limit(TITLES_SENT * 2);
+      state.calls.push(now.getTime());
+      try {
+        const rating = await rater.rate(
+          {
+            name: c.name,
+            careersUrl: c.careersUrl,
+            titles: [...new Set(titles.map((t) => t.title))].slice(0, TITLES_SENT),
+            knownCompanies: mergeable ? known.filter((k) => k.id !== c.id).map((k) => k.name) : [],
+          },
+          { signal: options.signal },
+        );
+        state.failures.delete(c.id);
+        const same = mergeable ? rating.sameAs?.toLowerCase() : undefined;
+        const target = same && known.find((k) => k.id !== c.id && k.name.toLowerCase() === same);
+        const why = !same
+          ? null
+          : !target
+            ? `"${rating.sameAs}" isn't on the list`
+            : mergeRejection(c, target);
+        if (same && why) {
           log.info(
-            { company: c.name, into: target.name, model: rater.model },
-            `merged ${c.name} into ${target.name}: the same company under another name`,
-          );
-          continue;
-        } catch (err) {
-          // Both have a job board, it was edited by hand meanwhile, or one is gone
-          if (!(err instanceof ConflictError || err instanceof NotFoundError)) throw err;
-          log.info(
-            { company: c.name, into: target.name, model: rater.model },
-            `kept ${c.name} as its own company: the AI said it's ${target.name}, but ${err.message}`,
+            { company: c.name, sameAs: rating.sameAs, model: rater.model },
+            `kept ${c.name} as its own company: the AI said it's ${rating.sameAs}, but ${why}`,
           );
         }
+        if (target && !why) {
+          try {
+            await mergeCompanyInto(db, c.id, target.id);
+            merged.push(c.name);
+            log.info(
+              { company: c.name, into: target.name, model: rater.model },
+              `merged ${c.name} into ${target.name}: the same company under another name`,
+            );
+            continue;
+          } catch (err) {
+            // Both have a job board, it was edited by hand meanwhile, or one is gone
+            if (!(err instanceof ConflictError || err instanceof NotFoundError)) throw err;
+            log.info(
+              { company: c.name, into: target.name, model: rater.model },
+              `kept ${c.name} as its own company: the AI said it's ${target.name}, but ${err.message}`,
+            );
+          }
+        }
+        // A tier picked meanwhile wins
+        await db
+          .update(companies)
+          .set({
+            tier: rating.tier,
+            tierSource: "auto",
+            tierReason: rating.reason,
+            tieredAt: now,
+            updatedAt: now,
+          })
+          .where(and(eq(companies.id, c.id), eq(companies.tierSource, "pending")));
+        rated.push(c.name);
+        log.info(
+          { company: c.name, tier: rating.tier, model: rater.model },
+          `rated ${c.name} ${rating.tier}: ${rating.reason}`,
+        );
+      } catch (err) {
+        // Shutting down: not the company's fault, so it isn't held back an hour
+        if (options.signal?.aborted) break;
+        state.failures.set(c.id, now.getTime());
+        failed.push(c.name);
+        log.warn(
+          { ...errorFields(err), company: c.name },
+          `couldn't rate ${c.name} (${err instanceof Error ? err.message : String(err)}); trying again in an hour`,
+        );
       }
-      // A tier picked meanwhile wins
-      await db
-        .update(companies)
-        .set({
-          tier: rating.tier,
-          tierSource: "auto",
-          tierReason: rating.reason,
-          tieredAt: now,
-          updatedAt: now,
-        })
-        .where(and(eq(companies.id, c.id), eq(companies.tierSource, "pending")));
-      rated.push(c.name);
-      log.info(
-        { company: c.name, tier: rating.tier, model: rater.model },
-        `rated ${c.name} ${rating.tier}: ${rating.reason}`,
-      );
-    } catch (err) {
-      // Shutting down: not the company's fault, so it isn't held back an hour
-      if (options.signal?.aborted) break;
-      state.failures.set(c.id, now.getTime());
-      failed.push(c.name);
-      log.warn(
-        { ...errorFields(err), company: c.name },
-        `couldn't rate ${c.name} (${err instanceof Error ? err.message : String(err)}); trying again in an hour`,
-      );
     }
+  } finally {
+    for (const c of batch) claimed.delete(c.id);
   }
   return { rated, failed, merged };
 };

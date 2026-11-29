@@ -210,6 +210,32 @@ describe("runAutoTier", () => {
     });
   });
 
+  it("doesn't rate a company twice when two runs overlap", async () => {
+    await add("Initech");
+    const state = createAutoTierState();
+    let calls = 0;
+    let release = () => {};
+    const slow: TierRater = {
+      model: "test-model",
+      rate: async () => {
+        calls++;
+        await new Promise<void>((r) => {
+          release = r;
+        });
+        return { tier: "B", reason: "Rated" };
+      },
+    };
+    const first = runAutoTier({ database, rater: slow, state, now: () => NOW });
+    // Wait until the first run is mid-call
+    while (calls === 0) await new Promise((r) => setTimeout(r, 5));
+    const second = await runAutoTier({ database, rater: slow, state, now: () => NOW });
+    expect(second).toEqual({ rated: [], failed: [], merged: [] });
+    release();
+    expect(await first).toEqual({ rated: ["Initech"], failed: [], merged: [] });
+    expect(calls).toBe(1);
+    expect(state.inFlight?.size).toBe(0);
+  });
+
   it("stops at the daily cap, counting calls made this run and ratings saved before", async () => {
     await add("Initech");
     const state = createAutoTierState();
