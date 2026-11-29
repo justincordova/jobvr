@@ -11,8 +11,7 @@ import {
 } from "../db/schema";
 import { ConflictError, InvalidError, isUniqueViolation, NotFoundError } from "../errors";
 import { normalizeCompanyName } from "../normalize";
-
-export const OTHER_ATS = "other";
+import { OTHER_ATS_ID } from "../sources/registry";
 
 export interface CompanyInput {
   name: string;
@@ -58,11 +57,11 @@ export const checkCompanyInvariants = (c: {
   track: boolean;
   status: CompanyStatus;
 }): string | null => {
-  if (c.ats === OTHER_ATS && c.status !== "manual_only") {
+  if (c.ats === OTHER_ATS_ID && c.status !== "manual_only") {
     return "Companies on an unsupported ATS must have status manual_only";
   }
-  if (c.ats === OTHER_ATS && c.track) return "Companies on an unsupported ATS can't be tracked";
-  if (c.ats !== OTHER_ATS && !c.slug && c.track) return "A company needs a slug to be tracked";
+  if (c.ats === OTHER_ATS_ID && c.track) return "Companies on an unsupported ATS can't be tracked";
+  if (c.ats !== OTHER_ATS_ID && !c.slug && c.track) return "A company needs a slug to be tracked";
   return null;
 };
 
@@ -239,11 +238,11 @@ export const updateCompany = async (
       // Moving onto a readable board (or off one) changes what the status must be:
       // a board left `manual_only` would never be polled
       const movedStatus: CompanyStatus | null =
-        ats === current.ats ? null : ats === OTHER_ATS ? "manual_only" : "ok";
+        ats === current.ats ? null : ats === OTHER_ATS_ID ? "manual_only" : "ok";
       const slug = patch.slug !== undefined ? clean(patch.slug) : current.slug;
       // Off "other" (never tracked) onto a board with a slug: polled from now on
       const movedTrack =
-        ats === OTHER_ATS ? false : current.ats === OTHER_ATS && slug ? true : current.track;
+        ats === OTHER_ATS_ID ? false : current.ats === OTHER_ATS_ID && slug ? true : current.track;
       const next = {
         name: patch.name !== undefined ? patch.name.trim() : current.name,
         city: patch.city !== undefined ? clean(patch.city) : current.city,
@@ -289,7 +288,7 @@ export const updateCompany = async (
       // The old board's jobs are in no poll's closure scan anymore: close them now
       // (a job some list still has stays open)
       const boardGone = next.ats !== current.ats || (current.track && !next.track);
-      if (boardGone && current.ats !== OTHER_ATS) {
+      if (boardGone && current.ats !== OTHER_ATS_ID) {
         await tx.execute(sql`
           UPDATE job_sources s SET removed_at = now()
           FROM jobs j
@@ -339,8 +338,8 @@ export const mergeCompanyInto = (db: DbOrTx, fromId: string, intoId: string): Pr
     if (!isAutoAdded(from)) {
       throw new ConflictError(`${from.name} was added or edited by hand; it isn't merged away`);
     }
-    const fromBoard = from.ats !== OTHER_ATS && Boolean(from.slug);
-    const intoBoard = into.ats !== OTHER_ATS && Boolean(into.slug);
+    const fromBoard = from.ats !== OTHER_ATS_ID && Boolean(from.slug);
+    const intoBoard = into.ats !== OTHER_ATS_ID && Boolean(into.slug);
     if (fromBoard && intoBoard) throw new ConflictError("Both companies have a job board");
 
     await tx
