@@ -10,6 +10,7 @@ import {
   runFindListBoards,
   runHealCompanies,
 } from "./heal-companies";
+import { HttpError } from "./http";
 import { createCompany } from "./repos/companies";
 import type { Registry, SourceAdapter } from "./sources/types";
 import { createTestDatabase, fakeHttp } from "./testing";
@@ -90,6 +91,39 @@ describe("addCompanyFrom", () => {
     await expect(add("  ")).rejects.toBeInstanceOf(InvalidError);
     await expect(add("https://boards.greenhouse.io/nope")).rejects.toThrow("doesn't exist");
     await expect(add("x".repeat(201))).rejects.toThrow("at most 200 characters");
+  });
+
+  it("trusts a board link that's only slow, but not one that's down", async () => {
+    const probe = greenhouse.probe;
+    try {
+      greenhouse.probe = async () => {
+        throw new HttpError("Timed out after 60000 ms: https://boards.test/anduril");
+      };
+      const { company, board } = await add("https://boards.greenhouse.io/anduril");
+      expect(board).toBe(true);
+      expect(company).toMatchObject({ slug: "anduril", track: true, status: "ok" });
+
+      greenhouse.probe = async () => {
+        throw new HttpError("HTTP 503 for https://boards.test/acme", 503);
+      };
+      await expect(add("https://boards.greenhouse.io/acme")).rejects.toThrow("Couldn't reach");
+    } finally {
+      greenhouse.probe = probe;
+    }
+  });
+
+  it("stops looking for a board by name at the deadline and still adds the company", async () => {
+    const stop = new AbortController();
+    stop.abort();
+    boards.set("initech", 7);
+    const { company, board } = await addCompanyFrom("Initech", {
+      database,
+      registry,
+      http,
+      signal: stop.signal,
+    });
+    expect(board).toBe(false);
+    expect(company).toMatchObject({ name: "Initech", status: "manual_only" });
   });
 
   it("creates the company and links its stored list jobs together", async () => {

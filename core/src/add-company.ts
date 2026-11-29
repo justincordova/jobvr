@@ -3,7 +3,7 @@ import type { Database } from "./db/client";
 import { type CompanyRow, sourceState } from "./db/schema";
 import { ConflictError, InvalidError } from "./errors";
 import { asUrl, boardInLink, findBoardByName, nameFromLink } from "./find-board";
-import type { HttpClient } from "./http";
+import { type HttpClient, HttpError } from "./http";
 import { type Logger, silentLogger } from "./logger";
 import { createCompany, findCompanyByName } from "./repos/companies";
 import { getSettingsState } from "./repos/settings";
@@ -20,6 +20,11 @@ export interface AddCompanyOptions {
   registry: Registry;
   http: HttpClient;
   logger?: Logger;
+  /**
+   * The request's deadline: board lookups stop there and use what they found,
+   * so the company is added before the client gives up on the request.
+   */
+  signal?: AbortSignal;
 }
 
 /**
@@ -38,7 +43,8 @@ export const addCompanyFrom = async (
   const text = input.trim();
   if (!text) throw new InvalidError("Type a company name or paste a careers link");
   const { settings } = await getSettingsState(db);
-  const finder = { registry, http, disabled: settings.disabledSources };
+  const { signal } = options;
+  const finder = { registry, http, disabled: settings.disabledSources, signal };
 
   const url = asUrl(text);
   let name = text;
@@ -47,13 +53,23 @@ export const addCompanyFrom = async (
     const linked = boardInLink(url, finder);
     name = nameFromLink(url, linked?.slug ?? null);
     if (linked) {
-      // A missing board is `found: false`; a throw is the board being down or rate-limiting
-      const probe = await linked.adapter.probe?.(linked.slug, { http }).catch((err: unknown) => {
-        const why = err instanceof Error ? err.message : String(err);
-        throw new InvalidError(
-          `Couldn't reach that ${linked.adapter.label} board right now (${why}); try again in a minute`,
-        );
-      });
+      // A missing board is `found: false`; a throw is the board being down or rate-limiting.
+      // A big board can outlast the request: slow isn't missing, so the link is trusted
+      // and the next poll reads it
+      const probe = await linked.adapter
+        .probe?.(linked.slug, { http, signal })
+        .catch((err: unknown) => {
+          if (
+            signal?.aborted ||
+            (err instanceof HttpError && err.message.startsWith("Timed out"))
+          ) {
+            return { found: true, jobCount: 0 };
+          }
+          const why = err instanceof Error ? err.message : String(err);
+          throw new InvalidError(
+            `Couldn't reach that ${linked.adapter.label} board right now (${why}); try again in a minute`,
+          );
+        });
       if (!probe?.found) {
         throw new InvalidError(`That ${linked.adapter.label} board (${linked.slug}) doesn't exist`);
       }

@@ -9,6 +9,7 @@ import {
   runAutoTier,
   updateCompany,
 } from "@jobvr/core";
+import { env } from "@/config/env";
 import type { AppBindings, AppDeps } from "@/lib/create-app";
 import { logger } from "@/lib/logger";
 import { created, ok } from "@/utils/response";
@@ -17,6 +18,11 @@ import { assertKnownAts, toCompanyDto, withCreateDefaults, withHealth } from "./
 
 /** How long adding a company waits for its AI tier before answering. */
 const RATE_WAIT_MS = 10_000;
+/**
+ * How long adding a company looks for its board: what's left of the request
+ * timeout after the rating wait, less a margin, so the answer beats the 503.
+ */
+const FIND_BUDGET_MS = Math.max(5_000, env.REQUEST_TIMEOUT_MS - RATE_WAIT_MS - 5_000);
 
 /**
  * Rates one company now (when a rater is configured), so its tier shows at once,
@@ -78,6 +84,7 @@ export const addHandler: RouteHandler<typeof routes.add, AppBindings> = async (c
     registry: deps.registry,
     http: deps.http,
     logger,
+    signal: AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(FIND_BUDGET_MS)]),
   });
   const dto = await rateNow(deps, company);
   return created(
