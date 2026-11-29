@@ -423,7 +423,10 @@ export const runPoll = async (options: RunPollOptions): Promise<PollSummary> => 
       let window = await loadWindow(database, startedAt, settings);
 
       const targets = pollTargets(registry, settings, companyRows);
-      log.info({ targets: targets.length }, `poll started · ${targets.length} targets`);
+      log.info(
+        { targets: targets.length, jobsInWindow: window.size, forced: options.force ?? false },
+        `poll started · ${targets.length} targets`,
+      );
       const hash = filtersHash(settings);
       const etagFor = (t: Target) => {
         const s = states.get(t.key);
@@ -493,10 +496,6 @@ export const runPoll = async (options: RunPollOptions): Promise<PollSummary> => 
         return { fetched: fetchedCount, incomplete };
       };
 
-      log.debug(
-        { targets: targets.length, jobsInWindow: window.size, forced: options.force ?? false },
-        `poll started · ${targets.length} targets`,
-      );
       const fetched = await fetchAll(
         targets,
         etagFor,

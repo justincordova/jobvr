@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { HttpClient } from "../http";
 
-/** Validated against the registry at runtime ("greenhouse" | "lever" | "ashby" | "simplify" today). */
+/** Validated against the registry at runtime ("greenhouse", "lever", "simplify", …). */
 export type SourceId = string;
 
 export const SalarySchema = z.object({
@@ -78,7 +78,7 @@ export interface SourceAdapter {
   label: string;
   /** ats: one fetch per company slug; aggregator: one global fetch. */
   kind: "ats" | "aggregator";
-  /** Canonical ID prefix: "gh" | "lv" | "ab" | "sj" | "sa" | "jr". */
+  /** Canonical ID prefix, e.g. "gh" (Greenhouse) or "sj" (SimplifyJobs). */
   idPrefix: string;
   /** Max in-flight fetches for this source. */
   concurrency: number;
@@ -98,7 +98,7 @@ export interface SourceAdapter {
   parseUrl?(url: string): ParsedUrl | null;
   /** ATS adapters only: the board slug in a board or job link on this ATS, else null. */
   boardSlug?(url: string): string | null;
-  /** ATS adapters only; used by `discover` and `seed`. */
+  /** ATS adapters only: whether a board exists, and its job count (adding, healing, auto-add). */
   probe?(slug: string, ctx: ProbeCtx): Promise<{ found: boolean; jobCount: number }>;
 }
 

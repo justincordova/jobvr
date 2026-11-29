@@ -34,7 +34,11 @@ export const querySlug = (url: URL, name: string): string | null => {
   return value ? decodeSlug(value) : null;
 };
 
-/** GET a board for `discover`/`seed`: 404 means "no board with that slug". */
+/**
+ * GET a whole board to see that it exists and count its jobs (adding, healing
+ * and auto-adding companies): 404 means "no board with that slug". It keeps
+ * the default timeout: a name lookup probes many guesses.
+ */
 export const probeBoard = async (
   url: string,
   ctx: ProbeCtx,
