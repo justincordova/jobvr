@@ -542,7 +542,15 @@ export const processTarget = async (ctx: ProcessContext): Promise<TargetStats> =
       .from(companies)
       .where(eq(companies.id, target.company.id))
       .for("update");
-    if (!company || company.ats !== target.company.ats || company.slug !== target.company.slug) {
+    // Moved, or untracked mid-poll (which closed its jobs): writing now would open jobs no
+    // later poll reads, so they'd never close
+    if (
+      !company ||
+      company.ats !== target.company.ats ||
+      company.slug !== target.company.slug ||
+      !company.track ||
+      company.status === "manual_only"
+    ) {
       stats.abandoned = true;
       return stats;
     }

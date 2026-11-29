@@ -949,6 +949,18 @@ describe("runPoll: health and transactions", () => {
     const stored = await allJobs();
     expect(stored.map((j) => [j.id, j.baseline])).toEqual([["gh:7", true]]);
   });
+
+  it("abandons a target untracked mid-poll, so no job opens that nothing would close", async () => {
+    const acme = await addAcme();
+    env.boards.set("acme", [ghJob("acme", "1", "Software Engineer, New Grad")]);
+    env.setOnFetch(async () => {
+      env.setOnFetch(null);
+      await updateCompany(database.db, acme.id, { track: false });
+    });
+    const summary = await poll();
+    expect(summary.ran && summary.targets[0]).toMatchObject({ stats: { abandoned: true } });
+    expect(await allJobs()).toHaveLength(0);
+  });
 });
 
 describe("runPoll: several lists", () => {
