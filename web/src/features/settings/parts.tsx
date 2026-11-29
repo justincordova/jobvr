@@ -6,7 +6,7 @@ import { Reveal } from '@/components/ui/reveal'
 import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/cn'
 import { TIER_BADGE, TIER_DOT } from '@/lib/tier-style'
-import { type Settings, TIER_FILTERS, type TierFilter } from '@/lib/types'
+import { type NamedLocation, TIER_FILTERS, type TierFilter } from '@/lib/types'
 import { ChipsInput } from './chips-input'
 import { numberProblem } from './draft'
 
@@ -203,22 +203,20 @@ export function TierPicker({
   )
 }
 
-type Location = Settings['locations'][number]
-
 /** Places: one line each (on/off, name, its aliases), aliases edited in place. */
 export function LocationsEditor({
   value,
   onChange,
 }: {
-  value: Location[]
-  onChange: (next: Location[]) => void
+  value: NamedLocation[]
+  onChange: (next: NamedLocation[]) => void
 }) {
   const [open, setOpen] = useState<string | null>(null)
   const [newLabel, setNewLabel] = useState('')
   const inputId = useId()
   const label = newLabel.trim()
   const duplicate = value.some((l) => l.label.toLowerCase() === label.toLowerCase())
-  const update = (i: number, patch: Partial<Location>) =>
+  const update = (i: number, patch: Partial<NamedLocation>) =>
     onChange(value.map((l, j) => (j === i ? { ...l, ...patch } : l)))
 
   return (

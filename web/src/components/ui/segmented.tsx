@@ -18,13 +18,23 @@ export function Segmented<T extends string>({
 }) {
   const { ref, style } = useIndicator<HTMLDivElement>('[aria-checked="true"]', value)
 
-  // Arrow keys move the selection, like native radio groups
+  // Arrow keys (wrapping), Home and End move the selection, like native radio groups
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
-    if (!step) return
-    e.preventDefault()
     const i = options.findIndex((o) => o.id === value)
-    const next = options[(i + step + options.length) % options.length]
+    const n = options.length
+    const to =
+      e.key === 'ArrowRight' || e.key === 'ArrowDown'
+        ? (i + 1) % n
+        : e.key === 'ArrowLeft' || e.key === 'ArrowUp'
+          ? (i - 1 + n) % n
+          : e.key === 'Home'
+            ? 0
+            : e.key === 'End'
+              ? n - 1
+              : -1
+    if (to < 0) return
+    e.preventDefault()
+    const next = options[to]
     if (!next) return
     onChange(next.id)
     ref.current?.querySelectorAll<HTMLElement>('[role="radio"]')[options.indexOf(next)]?.focus()
