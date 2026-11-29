@@ -160,6 +160,26 @@ describe("workable adapter", () => {
     expect(res.invalidIds).toEqual(["ab12cd34ef"]);
   });
 
+  it("keeps a later copy's places when the first copy has none", async () => {
+    const role = (locations: unknown) => ({
+      title: "Software Engineer",
+      shortcode: "0D108127D5",
+      published_on: "2026-11-01",
+      locations,
+    });
+    const { http } = fakeHttp({
+      [LIST]: ok({
+        jobs: [
+          role(null),
+          role([{ country: "United States", countryCode: "US", city: "Austin", region: "TX" }]),
+        ],
+      }),
+    });
+    const res = await workable.fetch({ slug: "InterImage", http });
+    if (res.status !== "ok") throw new Error("expected ok");
+    expect(res.jobs[0]?.locations).toEqual(["Austin, TX, United States"]);
+  });
+
   it("fetches one job's description and pay", async () => {
     const { http } = fakeHttp({
       [DETAIL]: ok({

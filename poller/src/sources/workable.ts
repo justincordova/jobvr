@@ -86,8 +86,9 @@ const mergeByShortcode = (items: unknown[]): unknown[] => {
       continue;
     }
     const more = (item as { locations?: unknown }).locations;
-    if (Array.isArray(first.locations) && Array.isArray(more)) {
-      first.locations = [...first.locations, ...more];
+    // The first copy may have none (null): the later copy's places still count
+    if (Array.isArray(more)) {
+      first.locations = [...(Array.isArray(first.locations) ? first.locations : []), ...more];
     }
   }
   return out;
