@@ -47,8 +47,23 @@ const ALWAYS_EXPERIENCED = [
   "consulting member of technical staff",
   "senior member of technical staff",
 ];
-/** Pre-sales roles, whatever words surround them ("Software Solution Engineer"). */
-const ALWAYS_PRESALES = ["solution engineer", "solutions engineer", "sales engineer", "presales"];
+/**
+ * Sales and pre-sales roles, whatever words surround them ("Software Solution
+ * Engineer", "Software Sales Representative"). Not "sales" alone: "Software
+ * Engineer, Sales Platform" builds the tools.
+ */
+const ALWAYS_PRESALES = [
+  "solution engineer",
+  "solutions engineer",
+  "sales engineer",
+  "presales",
+  "pre sales",
+  "sales representative",
+  "sales rep",
+  "sales development",
+  "inside sales",
+  "account executive",
+];
 /** "Mid" as a level ("Engineer (Mid)", "Mid-Senior"), not "Mid-Market" or "Mid-Atlantic". */
 const MID_NOT_LEVEL = new Set(["market", "size", "sized", "atlantic", "west", "western"]);
 const isMidLevel = (tokens: readonly string[]) =>

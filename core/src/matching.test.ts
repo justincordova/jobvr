@@ -220,6 +220,10 @@ describe("keyword rule", () => {
     expect(sj("Solution Engineer", "Software Engineering")).toBe(false);
     expect(ats("Software Solution Engineer")).toBe(false);
     expect(ats("Sales Engineer, New Grad")).toBe(false);
+    expect(sj("OD Software Sales Representative- Federal Civilian", "Software")).toBe(false);
+    expect(ats("Customer Data Engineer - Pre-Sales")).toBe(false);
+    expect(ats("Software Engineer, Sales Platform")).toBe(true);
+    expect(ats("Salesforce Developer")).toBe(true);
     expect(ats("Field Services Engineer, New Grad")).toBe(false);
     expect(passesKeywordRule("Associate - Technology Transactions", "ats", S)).toBe(false);
     expect(sj("Senior Software Engineer", "Software")).toBe(false);
