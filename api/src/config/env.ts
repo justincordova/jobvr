@@ -70,6 +70,20 @@ export const EnvSchema = z.object({
   PUBLIC_URL: z.url({ protocol: /^https?$/ }).default("http://localhost:5173"),
   /** The tailnet is the auth boundary in the MVP. */
   AUTH_MODE: z.enum(["none"]).default("none"),
+  /**
+   * Optional: Tailscale logins allowed to change anything (comma-separated). Tailscale
+   * Serve names the person behind each request; anyone else on the tailnet (a shared or
+   * tagged device) can still read. Empty: every tailnet device can write.
+   */
+  ALLOWED_TAILNET_USERS: z
+    .string()
+    .default("")
+    .transform((value) =>
+      value
+        .split(",")
+        .map((login) => login.trim().toLowerCase())
+        .filter(Boolean),
+    ),
   SCHEDULER_ENABLED: z
     .enum(["true", "false"])
     .default("false")
