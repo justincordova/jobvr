@@ -411,6 +411,13 @@ describe("companies routes", () => {
     });
     // The message names the field instead of only "Request validation failed"
     expect(await badUrl.json()).toMatchObject({ message: "careers URL: Invalid URL" });
+    // ".." would point the board's API URL at another path
+    for (const slug of ["..", "a/b"]) {
+      const badSlug = await client.api.companies.$post({
+        json: { name: "W", tier: "B", ats: "lever", slug },
+      });
+      expect(badSlug.status).toBe(400);
+    }
     const badInvariant = await client.api.companies[":id"].$patch({
       param: { id: created.data.id },
       json: { ats: "other", track: true },

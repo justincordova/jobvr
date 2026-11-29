@@ -3,6 +3,13 @@ import { COMPANY_STATUSES, TIER_SOURCES, TIERS } from "@jobvr/core";
 import { envelope, isoNullable } from "@/lib/routes";
 
 const text = (max: number) => z.string().trim().max(max).nullish();
+/**
+ * A board slug becomes one path segment of the ATS's API URL: "." or ".." or a slash
+ * would point it at another path. Spaces and the like are fine ("PAR Technology").
+ */
+const slug = text(200).refine((s) => !s || (s !== "." && s !== ".." && !/[/\\]/.test(s)), {
+  error: "A board slug can't be . or .. or contain a slash",
+});
 
 export const CompanyHealthSchema = z.object({
   lastAttemptAt: isoNullable,
@@ -49,7 +56,7 @@ export const CreateCompanyBody = z
     track: z.boolean().optional(),
     /** A registered ATS adapter id, or "other". */
     ats: z.string().min(1).openapi({ example: "greenhouse" }),
-    slug: text(200),
+    slug,
     careersUrl: z
       .url({ protocol: /^https?$/ })
       .max(2000)
@@ -68,7 +75,7 @@ export const UpdateCompanyBody = z
     tier: z.enum(TIERS).optional(),
     track: z.boolean().optional(),
     ats: z.string().min(1).optional(),
-    slug: text(200),
+    slug,
     careersUrl: z
       .url({ protocol: /^https?$/ })
       .max(2000)

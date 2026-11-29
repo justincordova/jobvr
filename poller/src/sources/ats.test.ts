@@ -199,6 +199,9 @@ describe("greenhouse adapter", () => {
     expect(parseGreenhouseUrl("https://acme.com/careers")).toBeNull();
     // new URL() accepts a stray "%"; decoding it throws
     expect(parseGreenhouseUrl("https://boards.greenhouse.io/acme%E0/jobs/1")).toBeNull();
+    // Decoded, these would leave their path segment in the board's API URL
+    expect(greenhouse.boardSlug?.("https://boards.greenhouse.io/%2E%2E")).toBeNull();
+    expect(greenhouse.boardSlug?.("https://boards.greenhouse.io/a%2Fb")).toBeNull();
     expect(
       parseLeverUrl(
         `https://jobs.lever.co/acme%E0/${"a".repeat(8)}-aaaa-aaaa-aaaa-${"a".repeat(12)}`,

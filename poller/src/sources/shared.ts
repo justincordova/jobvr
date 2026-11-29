@@ -3,10 +3,14 @@ import { HttpError, type ProbeCtx } from "@jobvr/core";
 /** Location appended by adapters to remote US jobs (matched by the Remote-US rule). */
 export const REMOTE_US = "Remote - US";
 
-/** A URL path segment decoded, or null when it's malformed ("acme%E0" would throw). */
+/**
+ * A URL path segment decoded, or null when it's malformed ("acme%E0" would throw)
+ * or would leave its path segment in an API URL ("%2E%2E", "a%2Fb").
+ */
 export const decodeSlug = (segment: string): string | null => {
   try {
-    return decodeURIComponent(segment);
+    const slug = decodeURIComponent(segment);
+    return slug === "." || slug === ".." || /[/\\]/.test(slug) ? null : slug;
   } catch {
     return null;
   }
