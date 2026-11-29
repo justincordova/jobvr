@@ -1,10 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { toast } from '@/components/toast'
 import { safeHref } from '@/lib/format'
 import type { Job } from '@/lib/types'
 import { noteOpened } from './apply-prompt'
 import { SEARCH_INPUT_ID } from './filter-bar'
 import type { View } from './search'
+import { JOB_UNDO_SCOPE } from './use-job-actions'
 
 export const SHORTCUTS: { keys: string[]; label: string }[] = [
   { keys: ['j', '↓'], label: 'Next role' },
@@ -23,8 +24,9 @@ export const SHORTCUTS: { keys: string[]; label: string }[] = [
 
 const VIEW_KEYS: Record<string, View> = { '1': 'feed', '2': 'saved', '3': 'applied', '4': 'hidden' }
 
+// The row's title: a link, or a focusable span when the posting has no usable link
 const rowLink = (id: string) =>
-  document.querySelector<HTMLAnchorElement>(`[data-job-id="${CSS.escape(id)}"] a`)
+  document.querySelector<HTMLElement>(`[data-job-id="${CSS.escape(id)}"] [data-row-title]`)
 
 /** The focused control a key would act on natively (a button, a radio, a link). */
 const controlOf = (target: EventTarget | null) =>
@@ -112,7 +114,7 @@ export function useFeedKeys({
       else if (key in VIEW_KEYS) onView(VIEW_KEYS[key] as View)
       // Held down, these would fire a burst of changes
       else if (e.repeat && ['a', 's', 'h', 'u'].includes(key)) handled = false
-      else if (key === 'u') handled = toast.undoLatest()
+      else if (key === 'u') handled = toast.undoLatest(JOB_UNDO_SCOPE)
       else if (key === 'Escape' && job) {
         setPicked(null)
         ;(document.activeElement as HTMLElement | null)?.blur()
@@ -135,9 +137,11 @@ export function useFeedKeys({
   }, [])
 
   /** Rows call this when focus enters them (Tab or click). */
-  const focusRow = (id: string) => {
+  // Stable, so memoized rows don't re-render when the selection moves
+  const focusRow = useCallback((id: string) => {
+    const { list, index } = latest.current
     const i = list.findIndex((j) => j.id === id)
-    if (i >= 0 && id !== current) setPicked({ id, index: i })
-  }
+    if (i >= 0 && id !== list[index]?.id) setPicked({ id, index: i })
+  }, [])
   return { selected: current, focusRow }
 }

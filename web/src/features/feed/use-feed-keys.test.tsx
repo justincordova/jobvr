@@ -33,7 +33,7 @@ function Feed({
     <ul>
       {list.map((j) => (
         <li key={j.id} data-job-id={j.id} aria-current={selected === j.id || undefined}>
-          <a href={j.url} onFocus={() => focusRow(j.id)}>
+          <a href={j.url} data-row-title onFocus={() => focusRow(j.id)}>
             {j.title}
           </a>
           <button type="button" onClick={() => onButton(j.id)}>

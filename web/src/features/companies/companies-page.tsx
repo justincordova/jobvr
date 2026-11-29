@@ -93,15 +93,14 @@ function useCompanyMutations() {
       unwrap(api.api.companies[':id'].$patch({ param: { id }, json })),
     onMutate: async ({ id, json }) => {
       await qc.cancelQueries({ queryKey: queryKeys.companies })
-      const prev = qc.getQueryData<Company[]>(queryKeys.companies)
-      if ('tier' in json) {
-        qc.setQueryData<Company[]>(queryKeys.companies, (list) =>
-          list?.map((c) =>
-            c.id === id ? { ...c, tier: json.tier, tierSource: 'manual', tierReason: null } : c,
-          ),
-        )
-      }
-      return { prev }
+      if (!('tier' in json)) return { was: undefined }
+      const was = qc.getQueryData<Company[]>(queryKeys.companies)?.find((c) => c.id === id)
+      qc.setQueryData<Company[]>(queryKeys.companies, (list) =>
+        list?.map((c) =>
+          c.id === id ? { ...c, tier: json.tier, tierSource: 'manual', tierReason: null } : c,
+        ),
+      )
+      return { was }
     },
     onSuccess: (company, { json }) =>
       toast(
@@ -111,8 +110,16 @@ function useCompanyMutations() {
             ? `${company.name}: rated ${company.tier} by AI`
             : `${company.name} will be rated shortly`,
       ),
-    onError: (err, _v, ctx) => {
-      qc.setQueryData(queryKeys.companies, ctx?.prev)
+    onError: (err, { id, json }, ctx) => {
+      // Only this company goes back, and only if no later pick replaced this one
+      const was = ctx?.was
+      if (was && 'tier' in json) {
+        qc.setQueryData<Company[]>(queryKeys.companies, (list) =>
+          list?.map((c) =>
+            c.id === id && c.tier === json.tier && c.tierSource === 'manual' ? was : c,
+          ),
+        )
+      }
       toast.error(err.message)
     },
     onSettled: invalidate,

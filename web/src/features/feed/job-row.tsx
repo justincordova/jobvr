@@ -8,7 +8,7 @@ import {
   PanelRightOpen,
   Undo2,
 } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { memo, type ReactNode } from 'react'
 import { Badge, TierBadge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/cn'
@@ -23,28 +23,31 @@ import { FEED_GRID } from './columns'
 
 const REMOTE_US = 'Remote - US'
 
+// The handlers take the job, so the feed can pass the same ones to every (memoized) row
 interface JobRowProps {
   job: Job
   highlighted: boolean
   sourceLabel: (id: string) => string
-  onState: (state: Job['state']) => void
+  onState: (job: Job, state: Job['state']) => void
   busy: boolean
   /** The keyboard selection (j/k). */
   selected?: boolean
-  onFocusRow?: () => void
+  onFocusRow?: (id: string) => void
   /** Opens the detail panel. */
-  onDetails?: () => void
+  onDetails?: (job: Job) => void
   /** Sets an applied job's stage (interviewing, offer, rejected). */
-  onStage?: (stage: Job['stage']) => void
+  onStage?: (job: Job, stage: Job['stage']) => void
 }
 
-/** An icon-only row action, unboxed like the rest; the label is its accessible name and tooltip. */
+/** An icon-only row action, unboxed like the rest; the label is its tooltip, and with the job its accessible name. */
 function IconAction({
   label,
+  job,
   className,
   ...props
 }: {
   label: string
+  job: Job
   className?: string
   onClick: () => void
   disabled: boolean
@@ -54,7 +57,7 @@ function IconAction({
     <Button
       size="icon"
       variant="ghost"
-      aria-label={label}
+      aria-label={`${label}: ${job.title} at ${job.companyName}`}
       title={label}
       className={className}
       {...props}
@@ -90,7 +93,8 @@ function placeSummary(job: Job, shown: number) {
   return `${places.join(' · ')}${extra > 0 ? ` +${extra}` : ''}`
 }
 
-export function JobRow({
+// Memoized: moving the j/k selection re-renders only the two rows it changes
+export const JobRow = memo(function JobRow({
   job,
   highlighted,
   sourceLabel,
@@ -106,6 +110,11 @@ export function JobRow({
   const years = Math.max(0, ...job.sources.map((s) => s.requiredYears ?? 0))
   const closed = job.closedAt !== null
   const allPlaces = job.locations.join(' · ')
+  const href = safeHref(job.url)
+  const titleClass = cn(
+    'inline-flex max-w-full min-w-0 items-baseline gap-1.5 rounded-sm text-[0.95rem] leading-snug font-semibold tracking-tight text-paper decoration-signal/60 underline-offset-4',
+    closed && 'text-dim line-through decoration-faint',
+  )
   // Phones read like a mail list: the age beside the title, the actions at the end of the
   // badge line, so a row isn't three lines of text and a fourth of buttons
   const wide = useWide()
@@ -147,28 +156,40 @@ export function JobRow({
       )}
     >
       {job.state === 'applied' ? (
-        <IconAction label="Not applied" onClick={() => onState('new')} disabled={busy}>
+        <IconAction
+          job={job}
+          label="Not applied"
+          onClick={() => onState(job, 'new')}
+          disabled={busy}
+        >
           <Undo2 />
         </IconAction>
       ) : (
         <>
           <IconAction
+            job={job}
             label="Applied"
-            onClick={() => onState('applied')}
+            onClick={() => onState(job, 'applied')}
             disabled={busy}
             className="hover:text-go"
           >
             <Check />
           </IconAction>
           {job.state === 'saved' ? (
-            <IconAction label="Unsave" onClick={() => onState('new')} disabled={busy}>
+            <IconAction
+              job={job}
+              label="Unsave"
+              onClick={() => onState(job, 'new')}
+              disabled={busy}
+            >
               <BookmarkCheck className="text-signal" />
             </IconAction>
           ) : (
             job.state !== 'hidden' && (
               <IconAction
+                job={job}
                 label="Save"
-                onClick={() => onState('saved')}
+                onClick={() => onState(job, 'saved')}
                 disabled={busy}
                 className="hover:text-signal"
               >
@@ -177,13 +198,19 @@ export function JobRow({
             )
           )}
           {job.state === 'hidden' ? (
-            <IconAction label="Unhide" onClick={() => onState('new')} disabled={busy}>
+            <IconAction
+              job={job}
+              label="Unhide"
+              onClick={() => onState(job, 'new')}
+              disabled={busy}
+            >
               <Eye />
             </IconAction>
           ) : (
             <IconAction
+              job={job}
               label="Hide"
-              onClick={() => onState('hidden')}
+              onClick={() => onState(job, 'hidden')}
               disabled={busy}
               className="hover:text-stop"
             >
@@ -196,7 +223,7 @@ export function JobRow({
         <Button
           size="icon"
           variant="ghost"
-          onClick={onDetails}
+          onClick={() => onDetails(job)}
           aria-label={`Details for ${job.title}`}
           title="Details (d)"
           className="size-8 hover:text-info"
@@ -211,7 +238,7 @@ export function JobRow({
     <li
       data-job-id={job.id}
       aria-current={selected || undefined}
-      onFocus={onFocusRow}
+      onFocus={onFocusRow && (() => onFocusRow(job.id))}
       style={{ viewTransitionName: vtName('job', job.id) }}
       className={cn(
         FEED_GRID,
@@ -242,20 +269,25 @@ export function JobRow({
       >
         <div className="min-w-0 basis-full">
           <div className="flex items-start gap-3">
-            <a
-              href={safeHref(job.url)}
-              target="_blank"
-              rel="noreferrer"
-              onClick={() => noteOpened(job.id)}
-              onAuxClick={() => noteOpened(job.id)}
-              className={cn(
-                'inline-flex max-w-full min-w-0 items-baseline gap-1.5 rounded-sm text-[0.95rem] leading-snug font-semibold tracking-tight text-paper decoration-signal/60 underline-offset-4 visited:text-dim hover:underline',
-                closed && 'text-dim line-through decoration-faint',
-              )}
-            >
-              <span className="lg:truncate">{job.title}</span>
-              <ExternalLink className="size-3 shrink-0 translate-y-px text-faint opacity-0 transition-opacity group-hover:opacity-100 max-sm:hidden" />
-            </a>
+            {href ? (
+              <a
+                href={href}
+                data-row-title
+                target="_blank"
+                rel="noreferrer"
+                onClick={() => noteOpened(job.id)}
+                onAuxClick={() => noteOpened(job.id)}
+                className={cn(titleClass, 'visited:text-dim hover:underline')}
+              >
+                <span className="lg:truncate">{job.title}</span>
+                <ExternalLink className="size-3 shrink-0 translate-y-px text-faint opacity-0 transition-opacity group-hover:opacity-100 max-sm:hidden" />
+              </a>
+            ) : (
+              // No usable link: still focusable, so Tab and j/k can land on the row
+              <span data-row-title tabIndex={0} className={titleClass}>
+                <span className="lg:truncate">{job.title}</span>
+              </span>
+            )}
             {!wide && <span className="ml-auto">{age}</span>}
           </div>
           <div className="mt-0.5 flex min-w-0 items-center gap-2">
@@ -312,7 +344,13 @@ export function JobRow({
               >
                 Applied{job.appliedAt && ` ${relative(job.appliedAt)}`}
               </span>
-              {onStage && <StageMenu stage={job.stage} disabled={busy} onChange={onStage} />}
+              {onStage && (
+                <StageMenu
+                  stage={job.stage}
+                  disabled={busy}
+                  onChange={(stage) => onStage(job, stage)}
+                />
+              )}
               {isQuiet(job) && (
                 <span
                   className="font-mono text-[0.68rem] text-faint"
@@ -330,4 +368,4 @@ export function JobRow({
       {wide && actions}
     </li>
   )
-}
+})

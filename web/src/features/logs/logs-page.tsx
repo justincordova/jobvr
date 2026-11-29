@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Check, Copy, Pause, Play, ScrollText } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { EmptyState, ErrorState, PageHeader, Skeleton } from '@/components/page'
 import { toast } from '@/components/toast'
 import { Badge } from '@/components/ui/badge'
@@ -91,7 +91,8 @@ function clock(iso: string) {
   return d.toDateString() === new Date().toDateString() ? time : `${shortDate(iso)} ${time}`
 }
 
-function LogRow({ entry }: { entry: LogEntry }) {
+// Memoized: each poll appends lines, and the ones already shown keep their entry objects
+const LogRow = memo(function LogRow({ entry }: { entry: LogEntry }) {
   return (
     <li
       className={cn(
@@ -132,7 +133,7 @@ function LogRow({ entry }: { entry: LogEntry }) {
       </div>
     </li>
   )
-}
+})
 
 /** Copies the lines on screen (the filters decide what), oldest first. */
 function CopyButton({ entries }: { entries: LogEntry[] }) {

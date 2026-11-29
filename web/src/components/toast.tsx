@@ -10,6 +10,8 @@ export interface ToastOptions {
   duration?: number
   /** Runs when the toast closes without its action being used (deferred deletes). */
   onCommit?: () => void
+  /** Which keyboard Undo may press it (`undoLatest`), so the feed's "u" can't undo a company removal. */
+  scope?: string
 }
 
 interface ToastItem extends ToastOptions {
@@ -57,11 +59,20 @@ function show(message: string, options: ToastOptions = {}) {
 export const toast = Object.assign(show, {
   error: (message: string) => show(message, { tone: 'error' }),
   /** Shows "message · Undo". `commit` runs only if Undo isn't pressed in time. */
-  undoable: (message: string, handlers: { undo: () => void; commit?: () => void }) =>
-    show(message, { action: { label: 'Undo', onClick: handlers.undo }, onCommit: handlers.commit }),
-  /** Presses Undo on the newest open undoable toast (keyboard "u"); false if there is none. */
-  undoLatest: () => {
-    const t = [...items].reverse().find((i) => i.open && i.action?.label === 'Undo')
+  undoable: (
+    message: string,
+    handlers: { undo: () => void; commit?: () => void; scope?: string },
+  ) =>
+    show(message, {
+      action: { label: 'Undo', onClick: handlers.undo },
+      onCommit: handlers.commit,
+      scope: handlers.scope,
+    }),
+  /** Presses Undo on the newest open undoable toast in `scope` (keyboard "u"); false if there is none. */
+  undoLatest: (scope: string) => {
+    const t = [...items]
+      .reverse()
+      .find((i) => i.open && i.scope === scope && i.action?.label === 'Undo')
     if (!t?.action) return false
     t.action.onClick()
     close(t.id, false)

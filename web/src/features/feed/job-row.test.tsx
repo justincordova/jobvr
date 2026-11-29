@@ -81,7 +81,7 @@ describe('JobRow', () => {
       const age = screen.getByText('2h')
       expect(screen.getByRole('link').parentElement).toContainElement(age)
       expect(screen.getByText('Entry level').parentElement).toContainElement(
-        screen.getByRole('button', { name: 'Applied' }),
+        screen.getByRole('button', { name: /^Applied:/ }),
       )
       expect(screen.queryByText('Greenhouse · simplify')).not.toBeInTheDocument()
     } finally {
@@ -139,17 +139,17 @@ describe('JobRow', () => {
   it('fires Applied, Save, and Hide', async () => {
     const user = userEvent.setup()
     const { onState } = renderRow(job())
-    await user.click(screen.getByRole('button', { name: /applied/i }))
-    await user.click(screen.getByRole('button', { name: /save/i }))
-    await user.click(screen.getByRole('button', { name: /hide/i }))
-    expect(onState.mock.calls).toEqual([['applied'], ['saved'], ['hidden']])
+    await user.click(screen.getByRole('button', { name: /^Applied:/ }))
+    await user.click(screen.getByRole('button', { name: /^Save:/ }))
+    await user.click(screen.getByRole('button', { name: /^Hide:/ }))
+    expect(onState.mock.calls.map(([, state]) => state)).toEqual(['applied', 'saved', 'hidden'])
   })
 
   it('offers Unsave', async () => {
     const user = userEvent.setup()
     const saved = renderRow(job({ state: 'saved' }))
-    await user.click(screen.getByRole('button', { name: /unsave/i }))
-    expect(saved.onState).toHaveBeenCalledWith('new')
+    await user.click(screen.getByRole('button', { name: /^Unsave:/ }))
+    expect(saved.onState).toHaveBeenCalledWith(expect.objectContaining({ id: 'gh:1' }), 'new')
   })
 
   it('marks closed and applied jobs, and can unmark applied', async () => {
@@ -163,8 +163,8 @@ describe('JobRow', () => {
     )
     expect(screen.getByText('Closed')).toBeInTheDocument()
     expect(screen.getByText('Applied 3 d ago')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /not applied/i }))
-    expect(onState).toHaveBeenCalledWith('new')
+    await user.click(screen.getByRole('button', { name: /^Not applied:/ }))
+    expect(onState).toHaveBeenCalledWith(expect.objectContaining({ id: 'gh:1' }), 'new')
   })
 
   it('sets an applied job’s stage from its badge', async () => {
@@ -184,7 +184,7 @@ describe('JobRow', () => {
     )
     await user.click(screen.getByRole('button', { name: 'Application status: Waiting' }))
     await user.click(await screen.findByRole('menuitemcheckbox', { name: 'Interviewing' }))
-    expect(onStage).toHaveBeenCalledWith('interviewing')
+    expect(onStage).toHaveBeenCalledWith(expect.objectContaining({ id: 'gh:1' }), 'interviewing')
   })
 
   it('flags an application still waiting after three weeks, not one with an answer', () => {
@@ -194,5 +194,18 @@ describe('JobRow', () => {
     unmount()
     renderRow(job({ state: 'applied', appliedAt: old, stage: 'rejected' }))
     expect(screen.queryByText('No reply in 3+ weeks')).not.toBeInTheDocument()
+  })
+
+  it('names each action with its job, keeping the tooltip short', () => {
+    renderRow(job())
+    const save = screen.getByRole('button', { name: 'Save: Software Engineer, New Grad at Acme' })
+    expect(save).toHaveAttribute('title', 'Save')
+  })
+
+  it('keeps a row with no usable link focusable', () => {
+    renderRow(job({ url: 'mailto:jobs@acme.test' }))
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    const title = screen.getByText('Software Engineer, New Grad').closest('[data-row-title]')
+    expect(title).toHaveAttribute('tabindex', '0')
   })
 })

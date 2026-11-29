@@ -4,10 +4,12 @@ import { api, queryKeys, unwrap } from '@/lib/api'
 import { withViewTransition } from '@/lib/motion'
 import type { Job, JobList } from '@/lib/types'
 
-export type JobState = Job['state']
-export type JobStage = Job['stage']
+type JobState = Job['state']
+type JobStage = Job['stage']
 
 const JOB_STATE_KEY = ['job-state'] as const
+/** The toasts the feed's "u" may undo. */
+export const JOB_UNDO_SCOPE = 'jobs'
 
 const message = (from: JobState, to: JobState) => {
   if (to === 'applied') return 'Marked applied'
@@ -84,16 +86,17 @@ export function useJobActions() {
       )
       return { before, prev }
     },
-    onError: (err, _vars, ctx) => {
+    onError: (err, { state }, ctx) => {
       const before = ctx?.before
       if (before) {
+        // A job a later action has moved on keeps that newer state
         qc.setQueriesData<JobList>({ queryKey: queryKeys.allJobs }, (list) =>
           list
             ? {
                 ...list,
                 jobs: list.jobs.map((j) => {
                   const was = before.get(j.id)
-                  return was ? { ...j, ...was } : j
+                  return was && j.state === state ? { ...j, ...was } : j
                 }),
               }
             : list,
@@ -106,6 +109,7 @@ export function useJobActions() {
       const prev = ctx.prev
       toast.undoable(message(prev, state), {
         undo: () => setState.mutate({ id, state: prev, also, silent: true, restore: ctx.before }),
+        scope: JOB_UNDO_SCOPE,
       })
     },
     // Refetch once the last of several quick actions settles: an earlier one's
@@ -129,14 +133,20 @@ export function useJobActions() {
         .getQueriesData<JobList>({ queryKey: queryKeys.allJobs })
         .flatMap(([, list]) => list?.jobs ?? [])
         .find((j) => j.id === id)?.stage
-      const put = (to: JobStage) =>
+      const put = (to: JobStage, unlessMovedOn = false) =>
         qc.setQueriesData<JobList>({ queryKey: queryKeys.allJobs }, (list) =>
           list
-            ? { ...list, jobs: list.jobs.map((j) => (j.id === id ? { ...j, stage: to } : j)) }
+            ? {
+                ...list,
+                jobs: list.jobs.map((j) =>
+                  j.id === id && (!unlessMovedOn || j.stage === stage) ? { ...j, stage: to } : j,
+                ),
+              }
             : list,
         )
       put(stage)
-      return { undo: () => put(was ?? null) }
+      // A stage picked after this one stays
+      return { undo: () => put(was ?? null, true) }
     },
     onError: (err, _vars, ctx) => {
       ctx?.undo()
