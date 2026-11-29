@@ -35,6 +35,26 @@ export const boardFitsCompany = (
     .some((name) => name.length > 0 && board.includes(name));
 };
 
+/**
+ * Whether a broken company's own board is really gone: it answers "no such
+ * board", or has no jobs. One that doesn't answer at all (a big board timing
+ * out, its ATS down) or that has jobs (the poll fails for another reason) isn't
+ * proof, so the company keeps its board.
+ */
+const boardIsGone = async (
+  c: CompanyRow,
+  ctx: Pick<HealOptions, "registry" | "http" | "signal">,
+): Promise<boolean> => {
+  const probe = getAdapter(ctx.registry, c.ats)?.probe;
+  if (!probe || !c.slug) return true;
+  try {
+    const board = await probe(c.slug, { http: ctx.http, signal: ctx.signal });
+    return !board.found || board.jobCount === 0;
+  } catch {
+    return false;
+  }
+};
+
 export interface HealOptions {
   database: Database;
   registry: Registry;
@@ -126,7 +146,11 @@ export const runHealCompanies = async (
       }
     }
     const brokenSince = c.needsReviewSince ?? now;
-    if (searchedBefore && now.getTime() - brokenSince.getTime() >= HEAL_GIVE_UP_MS) {
+    if (
+      searchedBefore &&
+      now.getTime() - brokenSince.getTime() >= HEAL_GIVE_UP_MS &&
+      (await boardIsGone(c, { registry, http, signal }))
+    ) {
       await updateCompany(db, c.id, { status: "manual_only", track: false });
       attempts.delete(c.id);
       gaveUp.push(c.name);

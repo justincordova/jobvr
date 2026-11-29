@@ -188,6 +188,25 @@ describe("runHealCompanies", () => {
     });
   });
 
+  it("doesn't give up while its own board just doesn't answer (too big to load in time)", async () => {
+    const c = await broken("Globex", "globex", new Date(NOW.getTime() - 5 * HEAL_GIVE_UP_MS));
+    const probe = greenhouse.probe;
+    try {
+      greenhouse.probe = async (slug) => {
+        if (slug === "globex") throw new HttpError("Timed out after 15000 ms: https://boards.test");
+        return { found: false, jobCount: 0 };
+      };
+      const attempts = new Map<string, number>();
+      const run = (now: Date) =>
+        runHealCompanies({ database, registry, http, now: () => now, attempts });
+      await run(NOW);
+      expect(await run(new Date(NOW.getTime() + HEAL_RETRY_MS))).toEqual({ moved: [], gaveUp: [] });
+      expect(await get(c.id)).toMatchObject({ status: "needs_review", track: true });
+    } finally {
+      greenhouse.probe = probe;
+    }
+  });
+
   it("never gives up on the first search (after a restart), whatever the clock says", async () => {
     const c = await broken("Globex", "globex", new Date(NOW.getTime() - 5 * HEAL_GIVE_UP_MS));
     // Edited a minute ago: the clock is when it broke, not the last edit
