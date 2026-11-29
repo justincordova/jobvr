@@ -209,7 +209,7 @@ const targetLabel = (t: Target) =>
   t.kind === "company" ? `${t.company.name} (${t.adapter.label})` : t.adapter.label;
 
 export type PollSummary =
-  | { ran: false; reason: "locked" | "not_due" | "aborted" }
+  | { ran: false; reason: "locked" | "not_due" | "aborted" | "lock_lost" }
   | { ran: true; startedAt: Date; targets: TargetOutcome[] };
 
 /** Hash of everything that decides what a fetch stores; a change bypasses ETags. */
@@ -402,7 +402,7 @@ export const runPoll = async (options: RunPollOptions): Promise<PollSummary> => 
   const locked = await withAdvisoryLock(
     database.pool,
     POLL_LOCK_KEY,
-    async () => {
+    async (lost) => {
       const { db } = database;
       const startedAt = clock();
       const state = await getSettingsState(db);
@@ -502,7 +502,7 @@ export const runPoll = async (options: RunPollOptions): Promise<PollSummary> => 
         http,
         options.budgetMs ?? POLL_BUDGET_MS,
         enrich,
-        options.signal,
+        options.signal ? AbortSignal.any([options.signal, lost]) : lost,
         options.order,
       );
       if (options.signal?.aborted) {
@@ -514,6 +514,13 @@ export const runPoll = async (options: RunPollOptions): Promise<PollSummary> => 
         );
         return { ran: false, reason: "aborted" } as const;
       }
+      // Without the lock another poll may be writing the same jobs; stop before writing any
+      const stopIfLost = () => {
+        if (!lost.aborted) return false;
+        log.warn({}, "poll stopped writing: its lock was lost; the next poll retries");
+        return true;
+      };
+      if (stopIfLost()) return { ran: false, reason: "lock_lost" } as const;
 
       // ATS targets first so their data is in place before aggregators merge into it
       const ordered = [
@@ -539,6 +546,7 @@ export const runPoll = async (options: RunPollOptions): Promise<PollSummary> => 
       );
       const outcomes: TargetOutcome[] = [];
       for (const target of ordered) {
+        if (stopIfLost()) return { ran: false, reason: "lock_lost" } as const;
         const label = targetLabel(target);
         const f0 = fetched.get(target.key);
         if (target.kind === "company" && down.has(target.adapter.id) && f0 && transient(f0)) {
@@ -663,7 +671,7 @@ export const runPoll = async (options: RunPollOptions): Promise<PollSummary> => 
     (err) =>
       log.error(
         { err },
-        "lost the poll lock's database connection (Postgres restarted?); this poll's writes will fail and the next poll retries",
+        "lost the poll lock's database connection (Postgres restarted?); this poll stops before its next write and the next poll retries",
       ),
   );
 

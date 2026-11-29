@@ -23,7 +23,13 @@ import { normalizeCompanyName, titleJaccard } from "../normalize";
 import type { Settings } from "../settings";
 import { getAdapter, isAts, parseAtsUrl } from "../sources/registry";
 import type { FetchResult, Registry, SourceAdapter } from "../sources/types";
-import { type CompanyIndex, type PreparedListing, prepareListing, sameCompany } from "./resolve";
+import {
+  type CompanyIndex,
+  indexCompanies,
+  type PreparedListing,
+  prepareListing,
+  sameCompany,
+} from "./resolve";
 import { descriptionMd5, type MemJob, type MemSourceRow, type WorkingSet } from "./store";
 import { updateSuggestions } from "./suggestions";
 
@@ -463,6 +469,7 @@ const applyClosures = async (
   liveKeys: Set<string>,
   closeMissing: boolean,
   unknown: ReadonlySet<string>,
+  readSince?: Date,
 ): Promise<[number, number]> => {
   const { tx, ws, target, now } = ctx;
   const source = target.adapter.id;
@@ -473,6 +480,8 @@ const applyClosures = async (
     if (target.kind === "company" && m.job.companyId !== target.company.id) continue;
     const rows = m.sources.filter((s) => s.source === source);
     if (rows.length === 0) continue;
+    // Older than the part of the board that was read: no telling
+    if (readSince && m.job.effectiveAt < readSince) continue;
     affected.push(m.job.id);
     for (const r of rows) {
       // Listed but failed validation this time: no telling whether it's still open
@@ -565,9 +574,19 @@ export const processTarget = async (ctx: ProcessContext): Promise<TargetStats> =
   const baselineActive = !state || state.baselinedAt === null || state.slug !== slug;
 
   if (result.status === "ok") {
-    const prepared = result.jobs.map((l) =>
-      prepareListing(l, registry, ctx.companies, settings, company),
-    );
+    let index = ctx.companies;
+    if (target.kind === "aggregator") {
+      // The index is from the poll's start: a company deleted or merged away since would
+      // fail this whole list on its foreign key. KEY SHARE holds the rest until commit
+      const live = new Set(
+        (await tx.select({ id: companies.id }).from(companies).for("key share")).map((r) => r.id),
+      );
+      const rows = [...index.byId.values()];
+      if (rows.some((c) => !live.has(c.id))) {
+        index = indexCompanies(rows.filter((c) => live.has(c.id)));
+      }
+    }
+    const prepared = result.jobs.map((l) => prepareListing(l, registry, index, settings, company));
     const passing = prepared.filter((p) =>
       passesPollFilter(p.listing, p.adapter.kind, settings, now),
     );
@@ -614,7 +633,13 @@ export const processTarget = async (ctx: ProcessContext): Promise<TargetStats> =
     const hold = target.kind === "company" && idless > 0;
     stats.invalid = result.invalidCount;
     stats.closuresHeld = hold;
-    [stats.closed, stats.reopened] = await applyClosures(ctx, liveKeys, !hold, unknown);
+    [stats.closed, stats.reopened] = await applyClosures(
+      ctx,
+      liveKeys,
+      !hold,
+      unknown,
+      result.readSince,
+    );
 
     if (target.kind === "aggregator" && settings.suggestCompanies) {
       await updateSuggestions(

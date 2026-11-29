@@ -1,5 +1,5 @@
 import { and, eq, gte, inArray, isNull, lt } from "drizzle-orm";
-import { CLEANUP_INTERVAL_MS, NOTIFY_LOCK_KEY } from "./constants";
+import { CLEANUP_INTERVAL_MS, NOTIFY_LOCK_KEY, POLL_LOCK_KEY } from "./constants";
 import type { Database } from "./db/client";
 import { jobs } from "./db/schema";
 import { HttpError } from "./http";
@@ -300,7 +300,11 @@ export const runNotify = async (options: RunNotifyOptions): Promise<NotifySummar
   return locked.acquired ? locked.value : { sent: false, reason: "locked" };
 };
 
-/** Daily retention: drops new/hidden jobs past the store window + margin (sources cascade). */
+/**
+ * Daily retention: drops new/hidden jobs past the store window + margin (sources cascade).
+ * It holds the poll's lock, so a poll (the scheduler's, or a manual one) never merges
+ * into a job this is deleting; while one runs, cleanup waits for the next tick.
+ */
 export const runCleanup = async (options: {
   database: Database;
   force?: boolean;
@@ -309,22 +313,31 @@ export const runCleanup = async (options: {
 }): Promise<{ ran: boolean; deleted: number }> => {
   const now = (options.now ?? (() => new Date()))();
   const { db } = options.database;
-  const state = await getSettingsState(db);
-  if (!options.force && !isDue(state.lastCleanupAt, CLEANUP_INTERVAL_MS, now)) {
-    return { ran: false, deleted: 0 };
-  }
-  await setSettingsTimestamp(db, "lastCleanupAt", now);
-  const cutoff = new Date(now.getTime() - retentionMs(state.settings));
-  const deleted = await db
-    .delete(jobs)
-    .where(and(inArray(jobs.state, ["new", "hidden"]), lt(jobs.effectiveAt, cutoff)))
-    .returning({ id: jobs.id });
-  const days = Math.round(retentionMs(state.settings) / 86_400_000);
-  (options.logger ?? silentLogger)
-    .child({ module: "cleanup" })
-    .info(
-      { deleted: deleted.length, cutoff },
-      `cleanup deleted ${deleted.length} new/hidden jobs older than ${days} days`,
-    );
-  return { ran: true, deleted: deleted.length };
+  const log = (options.logger ?? silentLogger).child({ module: "cleanup" });
+  const locked = await withAdvisoryLock(
+    options.database.pool,
+    POLL_LOCK_KEY,
+    async (lost) => {
+      const state = await getSettingsState(db);
+      if (!options.force && !isDue(state.lastCleanupAt, CLEANUP_INTERVAL_MS, now)) {
+        return { ran: false, deleted: 0 };
+      }
+      if (lost.aborted) return { ran: false, deleted: 0 };
+      await setSettingsTimestamp(db, "lastCleanupAt", now);
+      const cutoff = new Date(now.getTime() - retentionMs(state.settings));
+      const deleted = await db
+        .delete(jobs)
+        .where(and(inArray(jobs.state, ["new", "hidden"]), lt(jobs.effectiveAt, cutoff)))
+        .returning({ id: jobs.id });
+      const days = Math.round(retentionMs(state.settings) / 86_400_000);
+      log.info(
+        { deleted: deleted.length, cutoff },
+        `cleanup deleted ${deleted.length} new/hidden jobs older than ${days} days`,
+      );
+      return { ran: true, deleted: deleted.length };
+    },
+    (err) => log.error({ err }, "lost the cleanup lock's database connection"),
+  );
+  if (!locked.acquired) log.debug({}, "cleanup waits: a poll holds the lock");
+  return locked.acquired ? locked.value : { ran: false, deleted: 0 };
 };

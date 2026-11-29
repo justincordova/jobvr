@@ -19,17 +19,19 @@ describe("withAdvisoryLock", () => {
     const result = await withAdvisoryLock(
       database.pool,
       42,
-      async () => {
+      async (lost) => {
+        expect(lost.aborted).toBe(false);
         // What a Postgres restart looks like to the lock's connection
         await database.pool.query(
           "SELECT pg_terminate_backend(pid) FROM pg_locks WHERE locktype = 'advisory' AND objid = 42",
         );
         await new Promise((r) => setTimeout(r, 100));
-        return "done";
+        // The work is told, so it stops writing without the lock
+        return lost.aborted ? "stopped" : "kept going";
       },
       (err) => errors.push(err),
     );
-    expect(result).toEqual({ acquired: true, value: "done" });
+    expect(result).toEqual({ acquired: true, value: "stopped" });
     expect(errors.length).toBeGreaterThan(0);
     // The broken client was destroyed and the lock went with its session
     const again = await withAdvisoryLock(database.pool, 42, async () => "again");

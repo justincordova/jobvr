@@ -34,6 +34,7 @@ const makeEnv = () => {
   let simplify: SourceJob[] = [];
   let invalid = 0;
   let invalidIds: string[] | undefined;
+  let readSince: Date | undefined;
   let onFetch: ((ctx: FetchCtx) => Promise<void>) | null = null;
 
   const ats: SourceAdapter = {
@@ -57,6 +58,7 @@ const makeEnv = () => {
         jobs: list.map((j) => ({ ...j, companyName: ctx.companyName ?? slug })),
         invalidCount: invalid,
         ...(invalidIds && { invalidIds }),
+        ...(readSince && { readSince }),
       };
     },
     async fetchDetail(_slug, id) {
@@ -97,6 +99,9 @@ const makeEnv = () => {
     setInvalid: (n: number, ids?: string[]) => {
       invalid = n;
       invalidIds = ids;
+    },
+    setReadSince: (at: Date | undefined) => {
+      readSince = at;
     },
   };
 };
@@ -948,6 +953,63 @@ describe("runPoll: health and transactions", () => {
     await poll();
     const stored = await allJobs();
     expect(stored.map((j) => [j.id, j.baseline])).toEqual([["gh:7", true]]);
+  });
+
+  it("closes only jobs newer than the part of a big board that was read", async () => {
+    await addAcme();
+    const DAY = 24 * HOUR;
+    env.boards.set("acme", [
+      ghJob("acme", "1", "Software Engineer, New Grad"),
+      ghJob("acme", "2", "Software Engineer, New Grad", {
+        postedAt: new Date(T0.getTime() - 10 * DAY),
+      }),
+    ]);
+    await poll();
+    clock = new Date(T0.getTime() + HOUR);
+    // Both gone from the newest postings read, which reach back only 2 days
+    env.boards.set("acme", [ghJob("acme", "3", "Software Engineer, New Grad")]);
+    env.setReadSince(new Date(T0.getTime() - 2 * DAY));
+    await poll();
+    const open = (await allJobs()).filter((j) => !j.closedAt).map((j) => j.id);
+    expect(open).toEqual(["gh:2", "gh:3"]);
+  });
+
+  it("still saves a list when one of its companies is deleted mid-poll", async () => {
+    await addAcme();
+    env.boards.set("acme", []);
+    const globex = await createCompany(database.db, {
+      name: "Globex",
+      tier: "B",
+      track: false,
+      ats: "other",
+      slug: null,
+      status: "manual_only",
+    });
+    env.setSimplify([
+      sjJob("g1", "Globex", "Software Engineer, New Grad", "https://globex.test/jobs/1"),
+    ]);
+    env.setOnFetch(async () => {
+      env.setOnFetch(null);
+      await database.db.delete(companies).where(eq(companies.id, globex.id));
+    });
+    const summary = await poll();
+    expect(summary.ran && summary.targets.every((t) => t.status !== "failed")).toBe(true);
+    expect(await allJobs()).toMatchObject([{ id: "sj:g1", companyId: null }]);
+  });
+
+  it("stops before writing when its lock's connection drops mid-poll", async () => {
+    await addAcme();
+    env.boards.set("acme", [ghJob("acme", "1", "Software Engineer, New Grad")]);
+    env.setOnFetch(async () => {
+      env.setOnFetch(null);
+      // What a Postgres restart looks like to the lock's connection
+      await database.pool.query(
+        "SELECT pg_terminate_backend(pid) FROM pg_locks WHERE locktype = 'advisory' AND pid <> pg_backend_pid()",
+      );
+      await new Promise((r) => setTimeout(r, 100));
+    });
+    expect(await poll()).toEqual({ ran: false, reason: "lock_lost" });
+    expect(await allJobs()).toHaveLength(0);
   });
 
   it("abandons a target untracked mid-poll, so no job opens that nothing would close", async () => {

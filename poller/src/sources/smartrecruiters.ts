@@ -63,6 +63,20 @@ const postingId = (item: unknown): string | null => {
   return typeof id === "string" || typeof id === "number" ? String(id) : null;
 };
 
+/** The earliest release date among the postings read; null when none has a readable one. */
+const oldestReleased = (items: readonly unknown[]): Date | null => {
+  let oldest: number | null = null;
+  for (const item of items) {
+    const raw =
+      item && typeof item === "object"
+        ? (item as { releasedDate?: unknown }).releasedDate
+        : undefined;
+    const at = typeof raw === "string" ? Date.parse(raw) : Number.NaN;
+    if (Number.isFinite(at) && (oldest === null || at < oldest)) oldest = at;
+  }
+  return oldest === null ? null : new Date(oldest);
+};
+
 export const parseSmartRecruitersUrl = (raw: string): ParsedUrl | null => {
   if (!URL.canParse(raw)) return null;
   const url = new URL(raw);
@@ -111,9 +125,13 @@ export const smartrecruiters: SourceAdapter = {
       seen.add(id);
       return true;
     });
-    // A partial board (past MAX_PAGES, a short page, shifted pages) would close every posting
-    // it missed. Counted as invalid items without an id, they hold this poll's closures
-    const missing = Math.max(0, head.totalFound - unique.length);
+    // Past MAX_PAGES only the newest postings were read: the closures skip anything older
+    // than the oldest one read, and the rest of the board still closes as usual
+    const truncated = items.length >= MAX_PAGES * PAGE && head.totalFound > items.length;
+    const readSince = truncated ? oldestReleased(unique) : null;
+    // A short page or shifted pages would close every posting missed. Counted as invalid
+    // items without an id, they hold this poll's closures
+    const missing = readSince ? 0 : Math.max(0, head.totalFound - unique.length);
     const companyName = ctx.companyName ?? slug;
     const { jobs, invalidCount, invalidIds } = validateItems(
       "smartrecruiters",
@@ -149,6 +167,7 @@ export const smartrecruiters: SourceAdapter = {
       jobs,
       invalidCount: invalidCount + missing,
       invalidIds,
+      ...(readSince && { readSince }),
     };
   },
 

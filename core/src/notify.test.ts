@@ -1,7 +1,9 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { POLL_LOCK_KEY } from "./constants";
 import type { Database } from "./db/client";
 import { companies, jobSources, jobs, settings } from "./db/schema";
+import { withAdvisoryLock } from "./lock";
 import {
   buildPush,
   createNtfyNotifier,
@@ -328,5 +330,16 @@ describe("runCleanup", () => {
       await database.db.select().from(jobSources).where(eq(jobSources.jobId, "old-new")),
     ).toHaveLength(0);
     expect((await runCleanup({ database, now: () => NOW })).ran).toBe(false);
+  });
+
+  it("waits while a poll holds the lock", async () => {
+    const old = new Date(NOW.getTime() - 196 * 24 * HOUR);
+    await addJob("old-new", { effectiveAt: old });
+    const during = await withAdvisoryLock(database.pool, POLL_LOCK_KEY, () =>
+      runCleanup({ database, now: () => NOW }),
+    );
+    expect(during).toEqual({ acquired: true, value: { ran: false, deleted: 0 } });
+    expect(await database.db.select().from(jobs)).toHaveLength(1);
+    expect(await runCleanup({ database, now: () => NOW })).toEqual({ ran: true, deleted: 1 });
   });
 });

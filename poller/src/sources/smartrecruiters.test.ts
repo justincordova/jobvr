@@ -68,12 +68,17 @@ describe("smartrecruiters adapter", () => {
     expect(res.jobs[1]?.locations).toEqual(["North Chicago, IL, United States", "Remote - US"]);
   });
 
-  it("holds closures (as id-less invalid items) when the board stops at MAX_PAGES", async () => {
+  it("past MAX_PAGES, closes only within the newest postings it read", async () => {
     const replies: Record<string, ReturnType<typeof ok>> = {};
+    // Newest first: page p is p days older than the top
+    const day = (p: number) => new Date(Date.UTC(2026, 10, 28 - p)).toISOString();
     for (let p = 0; p < 25; p++) {
       replies[page(p * 100)] = ok({
         totalFound: 2500,
-        content: Array.from({ length: 100 }, (_, i) => posting(1_000_000 + p * 100 + i)),
+        content: Array.from({ length: 100 }, (_, i) => ({
+          ...posting(1_000_000 + p * 100 + i),
+          releasedDate: day(p),
+        })),
       });
     }
     const { http, calls } = fakeHttp(replies);
@@ -81,8 +86,9 @@ describe("smartrecruiters adapter", () => {
     if (res.status !== "ok") throw new Error("expected ok");
     expect(calls).toHaveLength(20);
     expect(res.jobs).toHaveLength(2000);
-    expect(res.invalidCount).toBe(500);
-    expect(res.invalidIds).toEqual([]);
+    // Not held: closures run, but only back to the oldest posting read (page 19)
+    expect(res.invalidCount).toBe(0);
+    expect(res.readSince).toEqual(new Date(day(19)));
   });
 
   it("holds closures when the pages hold fewer postings than totalFound", async () => {

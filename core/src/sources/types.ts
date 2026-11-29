@@ -59,6 +59,11 @@ export type FetchResult =
       invalidCount: number;
       /** Lowercased ids of invalid items that had one; their rows are neither closed nor reopened. */
       invalidIds?: string[];
+      /**
+       * The board was read newest first, only back to this date (too big to read whole):
+       * jobs posted before it weren't seen either way, so they're neither closed nor reopened.
+       */
+      readSince?: Date;
     };
 
 /** What `fetchDetail` adds to a listing. */
