@@ -39,6 +39,17 @@ describe('FilterBar', () => {
     expect(onChange).toHaveBeenLastCalledWith({ tier: undefined })
   })
 
+  it('keeps a trailing space when its own trimmed search lands in the URL', () => {
+    const { rerender } = render(<FilterBar search={{}} onChange={vi.fn()} onView={vi.fn()} />)
+    const box = screen.getByRole('searchbox')
+    fireEvent.change(box, { target: { value: 'software ' } })
+    rerender(<FilterBar search={{ q: 'software' }} onChange={vi.fn()} onView={vi.fn()} />)
+    expect(box).toHaveValue('software ')
+    // Changed elsewhere (Back): the box follows
+    rerender(<FilterBar search={{ q: 'stripe' }} onChange={vi.fn()} onView={vi.fn()} />)
+    expect(box).toHaveValue('stripe')
+  })
+
   it('names the picked tiers on the button', () => {
     render(
       <FilterBar

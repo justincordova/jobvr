@@ -48,10 +48,11 @@ function SearchField({
 }) {
   const [text, setText] = useState(value ?? '')
   const [synced, setSynced] = useState(value)
-  // Cleared or changed elsewhere (Back, "Clear filters"): follow it
+  // Cleared or changed elsewhere (Back, "Clear filters"): follow it. Our own commit is
+  // trimmed, so it must not overwrite the box ("software " would lose its space mid-word)
   if (value !== synced) {
     setSynced(value)
-    setText(value ?? '')
+    if (value !== (text.trim() || undefined)) setText(value ?? '')
   }
   const timer = useRef<number | undefined>(undefined)
   // The latest one: a view or filter picked mid-pause must not be undone by the search landing

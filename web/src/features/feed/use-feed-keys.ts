@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { toast } from '@/components/toast'
 import { safeHref } from '@/lib/format'
 import type { Job } from '@/lib/types'
+import { noteOpened } from './apply-prompt'
 import { SEARCH_INPUT_ID } from './filter-bar'
 import type { View } from './search'
 
@@ -118,7 +119,10 @@ export function useFeedKeys({
       } else if (job && (key === 'o' || (key === 'Enter' && !control))) {
         // Enter on a focused control does what that control does (a title link opens itself)
         const href = safeHref(job.url)
-        if (href) window.open(href, '_blank', 'noopener,noreferrer')
+        if (href) {
+          noteOpened(job.id)
+          window.open(href, '_blank', 'noopener,noreferrer')
+        }
       } else if (job && key === 'd') onDetails(job)
       else if (job && key === 'a') onState(job, job.state === 'applied' ? 'new' : 'applied')
       else if (job && key === 's') onState(job, job.state === 'saved' ? 'new' : 'saved')
