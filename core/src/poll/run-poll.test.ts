@@ -6,7 +6,7 @@ import { companies, jobSources, jobs, sourceState, suggestions } from "../db/sch
 import { HttpError } from "../http";
 import { createConsoleLogger, type Logger } from "../logger";
 import { companyStateKey, createCompany, updateCompany } from "../repos/companies";
-import { listJobs } from "../repos/jobs";
+import { listJobs, setJobState } from "../repos/jobs";
 import { getSettingsState, updateSettings } from "../repos/settings";
 import type {
   FetchCtx,
@@ -1065,6 +1065,33 @@ describe("runPoll: several lists", () => {
     const sources = await database.db.select().from(jobSources).orderBy(jobSources.source);
     expect(sources.map((r) => r.source)).toEqual(["jobright", "simplify", "simplify"]);
   });
+  it("keeps a list's second copy of a role you applied to out of the feed", async () => {
+    env.setSimplify([sjJob("s1", "Globex", "Software Engineer", "https://globex.jobs/1")]);
+    let jrJobs = [
+      sjJob("j1", "Globex", "Software Engineer", "https://jobright.test/1", { source: "jobright" }),
+    ];
+    const jr = list("jobright", "jr", () => jrJobs);
+    await pollWith([jr]);
+    await setJobState(database.db, "sj:s1", "applied", clock);
+    // Jobright lists the role again under a new id, naming the place its own way
+    jrJobs = [
+      ...jrJobs,
+      sjJob("j2", "Globex", "Software Engineer", "https://jobright.test/2", {
+        source: "jobright",
+        locations: ["New York, NY, United States"],
+      }),
+    ];
+    clock = new Date(T0.getTime() + HOUR);
+    await pollWith([jr]);
+    expect((await allJobs()).map((j) => j.id)).toContain("jr:j2");
+    const feed = await listJobs(database.db, [...env.registry, jr], {}, clock);
+    expect(feed.jobs.map((j) => j.id)).not.toContain("jr:j2");
+    // Undoing the application lets the copy back
+    await setJobState(database.db, "sj:s1", "new", clock);
+    const back = await listJobs(database.db, [...env.registry, jr], {}, clock);
+    expect(back.jobs.map((j) => j.id)).toContain("jr:j2");
+  });
+
   it("merges a list's copy that links the board posting into a role Jobright found first", async () => {
     const jr = list("jobright", "jr", () => [
       sjJob("j1", "Acme", "Software Engineer, New Grad", "https://jobright.test/1", {

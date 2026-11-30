@@ -12,6 +12,7 @@ import {
   isFreshMatch,
   type JobRecord,
   kindLookup,
+  loadHandledRoles,
   loadJobViews,
   scoreJob,
 } from "./repos/jobs";
@@ -102,7 +103,8 @@ export const selectPushable = async (
     ),
   );
   const kindOf = kindLookup(registry);
-  return candidates.filter((j) => isFreshMatch(j, settings, kindOf, now));
+  const handled = await loadHandledRoles(database.db, settings, now);
+  return candidates.filter((j) => isFreshMatch(j, settings, kindOf, now) && !handled(j));
 };
 
 export const pushBody = (count: number) => `${count} new job${count === 1 ? "" : "s"}`;

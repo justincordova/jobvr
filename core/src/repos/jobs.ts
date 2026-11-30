@@ -135,6 +135,46 @@ export const collapseReposts = <T extends JobRecord>(
   return [...groups.values()];
 };
 
+type RoleFields = Pick<JobRecord, "companyId" | "companyName" | "title" | "locations">;
+
+/** Company, title and one of your location labels: "NYC" and "New York, NY" are one place. */
+const roleKeys = (j: RoleFields, s: Settings): string[] => {
+  const base = `${j.companyId ?? normalizeCompanyName(j.companyName)}\u0000${tokenize(j.title).join(" ")}`;
+  return matchedLocationLabels(j.locations, s).map((label) => `${base}\u0000${label}`);
+};
+
+/** How far back an applied or hidden role still covers a new copy of it. */
+export const HANDLED_ROLE_DAYS = 60;
+
+/**
+ * Tells whether a new job is a role you already applied to or hid recently. A
+ * list can post one role again under a new id (Jobright did, for an MSCI role
+ * already applied to) and name its place differently, so neither the poll's
+ * merge nor `collapseReposts` catches it; that copy must not come back as new.
+ */
+export const loadHandledRoles = async (
+  db: DbOrTx,
+  s: Settings,
+  now: Date,
+): Promise<(j: JobRecord) => boolean> => {
+  const rows = await db
+    .select({
+      companyId: jobs.companyId,
+      companyName: jobs.companyName,
+      title: jobs.title,
+      locations: jobs.locations,
+    })
+    .from(jobs)
+    .where(
+      and(
+        inArray(jobs.state, ["applied", "hidden"]),
+        gte(jobs.firstSeenAt, new Date(now.getTime() - HANDLED_ROLE_DAYS * 24 * HOUR)),
+      ),
+    );
+  const keys = new Set(rows.flatMap((r) => roleKeys(r, s)));
+  return (j) => j.state === "new" && roleKeys(j, s).some((k) => keys.has(k));
+};
+
 export interface JobList {
   jobs: JobWithFlags[];
   /** Rows matching the view and filters (after collapsing reposts), before `limit`. */
@@ -327,13 +367,18 @@ export const listJobs = async (
   if (applyV) conds.push(isNull(jobs.closedAt));
 
   const entryLevel = (j: JobRecord) => isEntryLevelJob(j, s, kindOf);
+  const handled = await loadHandledRoles(db, s, now);
   const isNew = (j: JobRecord) =>
-    lastVisitAt !== null && j.firstSeenAt > lastVisitAt && isFreshMatch(j, s, kindOf, now);
+    lastVisitAt !== null &&
+    j.firstSeenAt > lastVisitAt &&
+    isFreshMatch(j, s, kindOf, now) &&
+    !handled(j);
 
   const all = await loadJobViews(db, and(...conds));
   const words = searchWords(query.q);
   const filtered = all.filter((j) => {
     if (applyV && !isVisible(j, s, kindOf)) return false;
+    if (view === "feed" && handled(j)) return false;
     if (tiers && !tiers.includes(j.tier)) return false;
     if (query.location?.length) {
       const labels = matchedLocationLabels(j.locations, s);

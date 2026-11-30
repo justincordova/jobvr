@@ -101,7 +101,8 @@ describe("selectPushable", () => {
     await addJob("s-tier", { companyId: s.id });
     await addJob("baseline", { baseline: true });
     await addJob("notified", { notifiedAt: ago(0.5) });
-    await addJob("hidden", { state: "hidden" });
+    // Its own role: a hidden copy of "ok" would keep "ok" from pushing too
+    await addJob("hidden", { state: "hidden", title: "Backend Engineer, New Grad" });
     await addJob("saved", { state: "saved" });
     await addJob("old", { effectiveAt: ago(25) });
     await addJob("closed", { closedAt: ago(0.1) });
