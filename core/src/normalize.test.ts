@@ -43,6 +43,16 @@ describe("urlKey", () => {
     expect(urlKey("https://boards.greenhouse.io/embed/job_app?token=55")).toBe(
       "https://boards.greenhouse.io/embed/job_app?token=55",
     );
+    // Boards that name the job in the query keep it, so two roles stay two
+    const adp = "https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html";
+    expect(urlKey(`${adp}?cid=c1&jobId=571043&utm_source=x`)).toBe(
+      "https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?jobid=571043",
+    );
+    expect(urlKey(`${adp}?cid=c1&jobId=1`)).not.toBe(urlKey(`${adp}?cid=c1&jobId=2`));
+  });
+
+  it("is null when the job is a route in the hash (Oracle)", () => {
+    expect(urlKey("https://careers.oracle.com/jobs/#en/sites/jobsearch/job/347942")).toBeNull();
   });
 
   it("is null for generic or invalid URLs", () => {

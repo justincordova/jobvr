@@ -78,11 +78,28 @@ export const normalizeCompanyName = (name: string): string => {
   return tokens.join(" ");
 };
 
-const KEPT_QUERY_PARAMS = ["gh_jid", "token"];
+/**
+ * Query parameters that name the posting: Greenhouse's, and those of boards that
+ * keep the job id in the query (Taleo `?job=`, ADP `jobId`, UKG `opportunityId`).
+ */
+const KEPT_QUERY_PARAMS = new Set([
+  "gh_jid",
+  "token",
+  "job",
+  "jobid",
+  "job_id",
+  "opportunityid",
+  "requisitionid",
+  "reqid",
+  "pid",
+  "id",
+]);
 
 /**
  * Normalized URL used as an exact-dedupe identity key. Null for URLs that
- * can't identify a single posting (fewer than 2 path segments).
+ * can't identify a single posting (fewer than 2 path segments), and for a
+ * route in the hash (Oracle's `#en/sites/…/job/350824`): two roles' links
+ * would differ only there.
  */
 export const urlKey = (raw: string): string | null => {
   let url: URL;
@@ -92,14 +109,15 @@ export const urlKey = (raw: string): string | null => {
     return null;
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+  if (url.hash.includes("/")) return null;
   const host = url.hostname.toLowerCase().replace(/^www\./, "");
   let path = url.pathname.replace(/\/+$/, "");
   path = path.replace(/\/(apply|application)$/i, "");
   const segments = path.split("/").filter(Boolean);
-  const kept = KEPT_QUERY_PARAMS.flatMap((p) => {
-    const v = url.searchParams.get(p);
-    return v ? [`${p}=${v}`] : [];
-  });
+  const kept = [...url.searchParams]
+    .filter(([p, v]) => v && KEPT_QUERY_PARAMS.has(p.toLowerCase()))
+    .map(([p, v]) => `${p.toLowerCase()}=${v}`)
+    .sort();
   if (segments.length < 2) return null;
   return `${url.protocol}//${host}/${segments.join("/")}${kept.length ? `?${kept.join("&")}` : ""}`;
 };
