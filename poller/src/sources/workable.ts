@@ -154,6 +154,10 @@ export const workable: SourceAdapter = {
   kind: "ats",
   idPrefix: "wk",
   concurrency: 2,
+  // Workable throttles a client that asks for boards that don't exist (Dec 2026: a few
+  // restarts' board searches throttled every board for hours). The first two guesses
+  // ("RadicalAI", "radicalai") are one request here: accounts are lowercased
+  maxNameGuesses: 3,
 
   async fetch(ctx) {
     if (!ctx.slug) throw new Error("workable: slug is required");

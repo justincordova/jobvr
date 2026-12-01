@@ -105,6 +105,12 @@ export interface SourceAdapter {
   boardSlug?(url: string): string | null;
   /** ATS adapters only: whether a board exists, and its job count (adding, healing, auto-add). */
   probe?(slug: string, ctx: ProbeCtx): Promise<{ found: boolean; jobCount: number }>;
+  /**
+   * ATS adapters only: slug guesses tried when searching a company's board by name
+   * (the likeliest first). For an ATS that throttles a client asking for boards that
+   * don't exist (Workable), where most guesses miss; unset: every guess.
+   */
+  maxNameGuesses?: number;
 }
 
 export type Registry = readonly SourceAdapter[];

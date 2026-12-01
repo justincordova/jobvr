@@ -1,4 +1,4 @@
-import type { HttpClient } from "./http";
+import { type HttpClient, HttpError } from "./http";
 import type { Registry, SourceAdapter } from "./sources/types";
 
 const STRIP_SUFFIXES = new Set(["ai", "labs", "inc", "technologies", "software", "robotics", "hq"]);
@@ -51,6 +51,8 @@ export interface FindBoardOptions {
   accept?: (slug: string) => boolean;
 }
 
+const isThrottled = (err: unknown) => err instanceof HttpError && err.status === 429;
+
 const atsAdapters = ({ registry, disabled = [] }: FindBoardOptions): SourceAdapter[] =>
   registry.filter((a) => a.kind === "ats" && a.probe && !disabled.includes(a.id));
 
@@ -92,9 +94,10 @@ export const findBoardByName = async (
     atsAdapters(options).map(async (adapter) => {
       const probe = adapter.probe?.bind(adapter);
       if (!probe) return;
-      for (let i = 0; i < candidates.length; i += 3) {
+      const guesses = candidates.slice(0, adapter.maxNameGuesses ?? candidates.length);
+      for (let i = 0; i < guesses.length; i += 3) {
         if (options.signal?.aborted) return;
-        const batch = candidates.slice(i, i + 3);
+        const batch = guesses.slice(i, i + 3);
         const results = await Promise.allSettled(
           batch.map((slug) => probe(slug, { http: options.http, signal: options.signal })),
         );
@@ -102,6 +105,8 @@ export const findBoardByName = async (
           if (r.status !== "fulfilled" || !r.value.found || r.value.jobCount === 0) return;
           hits.push({ ats: adapter.id, slug: batch[j] as string, jobCount: r.value.jobCount });
         });
+        // Throttled: more guesses would only keep it throttled (boards are polled from here too)
+        if (results.some((r) => r.status === "rejected" && isThrottled(r.reason))) return;
       }
     }),
   );

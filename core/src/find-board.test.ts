@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { asUrl, boardInLink, findBoardByName, nameFromLink, slugCandidates } from "./find-board";
+import { HttpError } from "./http";
 import type { Registry, SourceAdapter } from "./sources/types";
 import { fakeHttp } from "./testing";
 
@@ -63,5 +64,31 @@ describe("finding a company's board", () => {
       jobCount: 9,
     });
     expect(await findBoardByName("Nobody", { registry, http })).toBeNull();
+  });
+
+  it("guesses less on an ATS that throttles misses, and stops once throttled", async () => {
+    const asked: string[] = [];
+    const capped: SourceAdapter = {
+      ...board("wk", {}),
+      maxNameGuesses: 2,
+      probe: async (slug) => {
+        asked.push(slug);
+        return { found: false, jobCount: 0 };
+      },
+    };
+    await findBoardByName("Acme Labs", { registry: [capped], http });
+    expect(asked).toEqual(slugCandidates("Acme Labs").slice(0, 2));
+
+    const throttled: string[] = [];
+    const busy: SourceAdapter = {
+      ...board("wk", {}),
+      probe: async (slug) => {
+        throttled.push(slug);
+        throw new HttpError("HTTP 429", 429);
+      },
+    };
+    await findBoardByName("Acme Labs", { registry: [busy], http });
+    // One batch of three, then no more
+    expect(throttled).toHaveLength(3);
   });
 });
