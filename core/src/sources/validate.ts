@@ -13,9 +13,22 @@ export interface ValidatedJobs {
   invalidIds: string[];
 }
 
-/** The raw item's id (`id`, or the source's own key), when it has a usable one. */
-const rawId = (item: unknown, key: string): string | null => {
-  const id = item && typeof item === "object" ? (item as Record<string, unknown>)[key] : undefined;
+/**
+ * The raw item's id (`id`, the source's own key, or what `key` reads from it),
+ * when it has a usable one.
+ */
+const rawId = (item: unknown, key: string | ((item: unknown) => string | null)): string | null => {
+  let id: unknown;
+  try {
+    id =
+      typeof key === "function"
+        ? key(item)
+        : item && typeof item === "object"
+          ? (item as Record<string, unknown>)[key]
+          : undefined;
+  } catch {
+    return null;
+  }
   return typeof id === "string" || typeof id === "number" ? String(id).toLowerCase() : null;
 };
 
@@ -26,6 +39,7 @@ const rawId = (item: unknown, key: string): string | null => {
  * `map` may return null to drop an item deliberately (not counted as invalid).
  * `idKey` names the raw field holding the posting id (Workable's `shortcode`),
  * so an invalid item's job isn't closed and the rest of the board's closures run.
+ * A list's table rows have no id field: `idKey` may then compute it from the row.
  */
 export const validateItems = <R extends z.ZodType>(
   source: string,
@@ -33,7 +47,7 @@ export const validateItems = <R extends z.ZodType>(
   raw: R,
   map: (item: z.output<R>) => SourceJob | null,
   onInvalid?: (index: number, error: unknown) => void,
-  idKey = "id",
+  idKey: string | ((item: unknown) => string | null) = "id",
 ): ValidatedJobs => {
   const jobs: SourceJob[] = [];
   let invalidCount = 0;

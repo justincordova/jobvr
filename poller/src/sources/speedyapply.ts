@@ -41,6 +41,13 @@ export const parseLocation = (raw: string): string[] => {
   return [place];
 };
 
+/** A row's job id from its link, so a row that fails validation doesn't close its job. */
+const postingId = (row: unknown): string | null => {
+  const posting = (row as Record<string, unknown> | null)?.posting;
+  const link = typeof posting === "string" ? cellLink(posting) : null;
+  return link ? shortHash(withoutTracking(link)) : null;
+};
+
 export const speedyapply: SourceAdapter = {
   id: "speedyapply",
   label: "SpeedyApply",
@@ -54,25 +61,32 @@ export const speedyapply: SourceAdapter = {
     const { rows, malformed } = parseTables(res.data);
     if (rows.length === 0) throw new Error("speedyapply: no job table found in the README");
     const now = new Date();
-    const { jobs, invalidCount, invalidIds } = validateItems("speedyapply", rows, RawRow, (r) => {
-      const link = cellLink(r.posting);
-      if (!link) throw new Error("no apply link");
-      const url = withoutTracking(link);
-      const salary = parseSalary(r.salary);
-      return {
-        source: "speedyapply",
-        sourceJobId: shortHash(url),
-        companyName: cellText(r.company),
-        title: cellText(r.position),
-        locations: parseLocation(cellText(r.location)),
-        url,
-        postedAt: daysAgo(Number.parseInt(r.age, 10), now),
-        postedAtPrecision: "day",
-        ...(salary && { salary }),
-        // A new-grad SWE list: every row is the software category, and listed means open
-        meta: { active: true, visible: true, category: "Software Engineering" },
-      };
-    });
+    const { jobs, invalidCount, invalidIds } = validateItems(
+      "speedyapply",
+      rows,
+      RawRow,
+      (r) => {
+        const link = cellLink(r.posting);
+        if (!link) throw new Error("no apply link");
+        const url = withoutTracking(link);
+        const salary = parseSalary(r.salary);
+        return {
+          source: "speedyapply",
+          sourceJobId: shortHash(url),
+          companyName: cellText(r.company),
+          title: cellText(r.position),
+          locations: parseLocation(cellText(r.location)),
+          url,
+          postedAt: daysAgo(Number.parseInt(r.age, 10), now),
+          postedAtPrecision: "day",
+          ...(salary && { salary }),
+          // A new-grad SWE list: every row is the software category, and listed means open
+          meta: { active: true, visible: true, category: "Software Engineering" },
+        };
+      },
+      undefined,
+      postingId,
+    );
     // Ids come from the link: rows that share one (a generic careers page) would
     // overwrite each other's job, so only the first is kept
     const seen = new Set<string>();

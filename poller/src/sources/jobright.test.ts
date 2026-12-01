@@ -52,6 +52,20 @@ describe("jobright adapter", () => {
     expect(res.jobs.filter((j) => j.companyName === "Amazon").map((j) => j.sourceJobId)).toEqual([
       "6afcd0bbe8a9612f4e0dbd32",
     ]);
+    // Still listed: the job stored under the repeat's id must not close
+    expect(res.invalidIds).toContain("6afcd0bbe8a9612f4e0dbd99");
+  });
+
+  it("names a row that fails validation by its link, so its job stays open", async () => {
+    const amazon = fixture.split("\n").find((l) => l.includes("[Amazon]")) ?? "";
+    const cells = amazon.split("|");
+    // The date cell is the last before the closing pipe
+    cells[cells.length - 2] = " someday ";
+    const { http } = fakeHttp({ [JOBRIGHT_URL]: ok(fixture.replace(amazon, cells.join("|"))) });
+    const res = await jobright.fetch({ http });
+    if (res.status !== "ok") throw new Error("expected ok");
+    expect(res.jobs.map((j) => j.companyName)).not.toContain("Amazon");
+    expect(res.invalidIds).toContain("6afcd0bbe8a9612f4e0dbd32");
   });
 
   it("adds Remote - US only for remote roles in the US", () => {

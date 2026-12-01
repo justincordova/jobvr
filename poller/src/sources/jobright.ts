@@ -36,6 +36,13 @@ export const parsePostedDate = (raw: string, now: Date): Date => {
 const jobId = (url: string): string | null =>
   /^https:\/\/jobright\.ai\/jobs\/info\/([0-9a-z]+)/i.exec(url)?.[1]?.toLowerCase() ?? null;
 
+/** A row's job id from its title link, so a row that fails validation doesn't close its job. */
+const rowId = (row: unknown): string | null => {
+  const title = (row as Record<string, unknown> | null)?.["job title"];
+  const link = typeof title === "string" ? cellLink(title) : null;
+  return link ? jobId(withoutTracking(link)) : null;
+};
+
 /** "City, ST, United States" plus Remote - US when the work model is Remote in the US. */
 export const parseLocations = (location: string, workModel: string): string[] => {
   const out = location ? [location] : [];
@@ -141,39 +148,52 @@ export const jobright: SourceAdapter = {
       return { ...r, company: name === "↳" ? company : name };
     });
     // The list repeats some roles under a second id (51 of ~640 in Nov 2026); keep the
-    // first (newest), or each repeat would show as its own job
+    // first (newest), or each repeat would show as its own job. A repeat's id is still
+    // listed: one stored before a newer id appeared above it must not close
     const seen = new Set<string>();
+    const repeatIds: string[] = [];
     const items = named.filter((r) => {
       const key = [r.company, cellText(r["job title"] ?? ""), cellText(r.location ?? "")]
         .join("\u0000")
         .toLowerCase();
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
+      if (!seen.has(key)) {
+        seen.add(key);
+        return true;
+      }
+      const id = rowId(r);
+      if (id) repeatIds.push(id);
+      return false;
     });
-    const { jobs, invalidCount, invalidIds } = validateItems("jobright", items, RawRow, (r) => {
-      const link = cellLink(r["job title"]);
-      const url = link ? withoutTracking(link) : null;
-      const id = url ? jobId(url) : null;
-      if (!url || !id) throw new Error("no jobright.ai job link");
-      return {
-        source: "jobright",
-        sourceJobId: id,
-        companyName: r.company,
-        title: cellText(r["job title"]),
-        locations: parseLocations(cellText(r.location), cellText(r["work model"])),
-        url,
-        postedAt: parsePostedDate(cellText(r["date posted"]), now),
-        postedAtPrecision: "day",
-        meta: { active: true, visible: true, category: "Software Engineering" },
-      };
-    });
+    const { jobs, invalidCount, invalidIds } = validateItems(
+      "jobright",
+      items,
+      RawRow,
+      (r) => {
+        const link = cellLink(r["job title"]);
+        const url = link ? withoutTracking(link) : null;
+        const id = url ? jobId(url) : null;
+        if (!url || !id) throw new Error("no jobright.ai job link");
+        return {
+          source: "jobright",
+          sourceJobId: id,
+          companyName: r.company,
+          title: cellText(r["job title"]),
+          locations: parseLocations(cellText(r.location), cellText(r["work model"])),
+          url,
+          postedAt: parsePostedDate(cellText(r["date posted"]), now),
+          postedAtPrecision: "day",
+          meta: { active: true, visible: true, category: "Software Engineering" },
+        };
+      },
+      undefined,
+      rowId,
+    );
     return {
       status: "ok",
       etag: res.etag,
       jobs,
       invalidCount: invalidCount + malformed,
-      invalidIds,
+      invalidIds: [...invalidIds, ...repeatIds],
     };
   },
 
