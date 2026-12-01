@@ -176,10 +176,10 @@ export const HANDLED_ROLE_DAYS = 60;
  * already applied to) and name its place differently, so neither the poll's
  * merge nor `collapseReposts` catches it; that copy must not come back as new.
  *
- * Two jobs on the same company board are two postings (one posting is one job),
- * so those never cover each other. A copy naming no place of yours ("United
- * States") only counts across places for a role you applied to: hiding a remote
- * role says nothing about the same title in your city.
+ * A copy naming no place of yours ("United States") only counts across places for
+ * a role you applied to (hiding a remote role says nothing about the same title in
+ * your city), and not when both are on the same company board: there they're two
+ * postings (one posting is one job), likely one per place.
  */
 export const loadHandledRoles = async (
   db: DbOrTx,
@@ -199,7 +199,7 @@ export const loadHandledRoles = async (
   const boards = (j: JobRecord) =>
     new Set(j.sources.filter((src) => kindOf(src.source) === "ats").map((src) => src.source));
   type Handled = { boards: Set<string> };
-  const byKey = new Map<string, Handled[]>();
+  const byKey = new Set<string>();
   const byBase = new Map<string, Handled[]>();
   const appliedAnywhere = new Map<string, Handled[]>();
   const add = (map: Map<string, Handled[]>, key: string, h: Handled) =>
@@ -208,7 +208,7 @@ export const loadHandledRoles = async (
     const role = roleKeys(r, s);
     if (role.keys.length === 0) continue;
     const h = { boards: boards(r) };
-    for (const k of role.keys) add(byKey, k, h);
+    for (const k of role.keys) byKey.add(k);
     if (r.state !== "applied") continue;
     add(byBase, role.base, h);
     if (role.anywhere) add(appliedAnywhere, role.base, h);
@@ -220,8 +220,10 @@ export const loadHandledRoles = async (
     const mine = boards(j);
     const covers = (list: Handled[] | undefined) =>
       list?.some((h) => ![...h.boards].some((b) => mine.has(b))) ?? false;
+    // Same title at the same place is one role however it's posted: the feed shows
+    // such postings as one row (`collapseReposts`), and Save/Hide/Applied act on all
     return (
-      role.keys.some((k) => covers(byKey.get(k))) ||
+      role.keys.some((k) => byKey.has(k)) ||
       covers(appliedAnywhere.get(role.base)) ||
       (role.anywhere && covers(byBase.get(role.base)))
     );

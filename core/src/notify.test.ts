@@ -136,9 +136,15 @@ describe("selectPushable", () => {
   it("leaves out copies of roles applied to or hidden, not other postings", async () => {
     const asList = (id: string) =>
       database.db.update(jobSources).set({ source: "simplify" }).where(eq(jobSources.jobId, id));
-    // Two postings on one board with one title: hiding one leaves the other
+    // One title at one place is one role, however many times it's posted
     await addJob("hidden-posting", { state: "hidden" });
-    await addJob("board-twin");
+    await addJob("repost");
+    // On one board, the same title elsewhere is another posting (one per place)
+    await addJob("applied-nyc", { state: "applied", title: "Software Engineer, Infra" });
+    await addJob("board-us-wide", {
+      title: "Software Engineer, Infra",
+      locations: ["United States"],
+    });
     // A list's copy of a role applied to, with a cohort's dates and no city
     await addJob("applied", { state: "applied", title: "Software Engineer, Payments" });
     await addJob("copy", {
@@ -156,7 +162,7 @@ describe("selectPushable", () => {
     await addJob("search-nyc", { title: "Software Engineer, Search" });
     await asList("search-nyc");
     const ids = (await selectPushable(database, registry, DEFAULT_SETTINGS, NOW)).map((j) => j.id);
-    expect(ids.sort()).toEqual(["board-twin", "search-nyc"]);
+    expect(ids.sort()).toEqual(["board-us-wide", "search-nyc"]);
   });
 });
 
