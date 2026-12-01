@@ -1,5 +1,6 @@
 import {
   keepPreviousData,
+  type QueryClient,
   skipToken,
   useMutation,
   useQuery,
@@ -104,6 +105,24 @@ function SkeletonRows() {
 const PAGE_SIZE = 500
 // The banner's jobs, kept with the job lists so Save, Hide and Applied (and their undo) update them too
 const BANNER_KEY = queryKeys.jobs({ banner: 'new-since-visit' })
+const APPLY_PROMPT = 'apply-prompt'
+
+/**
+ * The job's newest cached copy is still new or saved (an action here changes every
+ * list's copy at once). A job in no list any more was decided some other way.
+ */
+function stillUndecided(qc: QueryClient, id: string): boolean {
+  const lists = qc
+    .getQueryCache()
+    .findAll({ queryKey: queryKeys.allJobs })
+    .filter((q) => q.state.data !== undefined)
+    .sort((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt)
+  for (const q of lists) {
+    const job = (q.state.data as JobList).jobs.find((j) => j.id === id)
+    if (job) return job.state === 'new' || job.state === 'saved'
+  }
+  return false
+}
 
 export function FeedPage() {
   return <JobsPage search={useSearch({ from: '/' })} />
@@ -164,6 +183,7 @@ function JobsPage({ search }: { search: FeedSearch }) {
   // Back from a posting opened here: offer Mark applied (see apply-prompt.ts). Also
   // once the list loads, for an installed app reloaded while the posting was open
   const listReady = jobs.data !== undefined
+  const askedAbout = useRef<string | null>(null)
   useEffect(() => {
     if (!listReady) return
     const askAboutReturn = () => {
@@ -176,9 +196,12 @@ function JobsPage({ search }: { search: FeedSearch }) {
         .find((j) => j.id === id)
       if (!job || (job.state !== 'new' && job.state !== 'saved')) return
       const title = job.title.length > 50 ? `${job.title.slice(0, 48).trimEnd()}…` : job.title
+      toast.dismiss(APPLY_PROMPT)
+      askedAbout.current = job.id
       toast(`Did you apply to ${title} at ${job.companyName}?`, {
         tone: 'info',
         duration: 20_000,
+        key: APPLY_PROMPT,
         action: {
           label: 'Mark applied',
           onClick: () => changeState({ id: job.id, state: 'applied', also: job.duplicateIds }),
@@ -189,6 +212,24 @@ function JobsPage({ search }: { search: FeedSearch }) {
     document.addEventListener('visibilitychange', askAboutReturn)
     return () => document.removeEventListener('visibilitychange', askAboutReturn)
   }, [listReady, qc, changeState])
+
+  // The question is moot once the job is applied (its own button, "a", the details
+  // panel) or hidden: close it then
+  useEffect(
+    () =>
+      qc.getQueryCache().subscribe(() => {
+        const id = askedAbout.current
+        if (!id) return
+        if (!toast.isOpen(APPLY_PROMPT)) {
+          askedAbout.current = null
+          return
+        }
+        if (stillUndecided(qc, id)) return
+        askedAbout.current = null
+        toast.dismiss(APPLY_PROMPT)
+      }),
+    [qc],
+  )
 
   const plainFeed = countsAsVisit(search)
   useEffect(() => {

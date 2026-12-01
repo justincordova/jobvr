@@ -12,6 +12,8 @@ export interface ToastOptions {
   onCommit?: () => void
   /** Which keyboard Undo may press it (`undoLatest`), so the feed's "u" can't undo a company removal. */
   scope?: string
+  /** Names the toast for `toast.dismiss` (a question that stops mattering). */
+  key?: string
 }
 
 interface ToastItem extends ToastOptions {
@@ -78,6 +80,12 @@ export const toast = Object.assign(show, {
     close(t.id, false)
     return true
   },
+  /** Closes the open toasts named `key`, without running their deferred work. */
+  dismiss: (key: string) => {
+    for (const t of items) if (t.open && t.key === key) close(t.id, false)
+  },
+  /** Whether a toast named `key` is on screen. */
+  isOpen: (key: string) => items.some((t) => t.open && t.key === key),
 })
 
 // Leaving the page shouldn't drop a deferred delete on the floor

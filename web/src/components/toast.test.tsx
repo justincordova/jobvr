@@ -16,3 +16,15 @@ describe('toast.undoLatest', () => {
     expect(undoRemove).not.toHaveBeenCalled()
   })
 })
+
+describe('toast.dismiss', () => {
+  it('closes only the toasts with its key, without their deferred work', () => {
+    const commit = vi.fn()
+    toast('Did you apply?', { key: 'ask', onCommit: commit })
+    toast('Saved for later')
+    expect(toast.isOpen('ask')).toBe(true)
+    toast.dismiss('ask')
+    expect(toast.isOpen('ask')).toBe(false)
+    expect(commit).not.toHaveBeenCalled()
+  })
+})
