@@ -137,10 +137,32 @@ export const collapseReposts = <T extends JobRecord>(
 
 type RoleFields = Pick<JobRecord, "companyId" | "companyName" | "title" | "locations">;
 
-/** Company, title and one of your location labels: "NYC" and "New York, NY" are one place. */
-const roleKeys = (j: RoleFields, s: Settings): string[] => {
-  const base = `${j.companyId ?? normalizeCompanyName(j.companyName)}\u0000${tokenize(j.title).join(" ")}`;
-  return matchedLocationLabels(j.locations, s).map((label) => `${base}\u0000${label}`);
+/**
+ * Company and title, minus bracketed parts with numbers in them: a cohort's dates
+ * ("Specialist Programmer (Dec 2025-Aug 2027)"), a year or a requisition number.
+ * "(Backend)" stays, so different specialties stay apart.
+ */
+const roleBase = (j: RoleFields): string => {
+  const title = tokenize(j.title.replace(/\([^)]*\d[^)]*\)/g, " ")).join(" ");
+  return `${j.companyId ?? normalizeCompanyName(j.companyName)}\u0000${title}`;
+};
+
+/**
+ * The role at each of your location labels it matches ("NYC" and "New York, NY"
+ * are one place). `anywhere`: it names no place of yours, only "United States"
+ * or "Remote", so it may be the very role another copy lists by its city.
+ */
+const roleKeys = (
+  j: RoleFields,
+  s: Settings,
+): { base: string; keys: string[]; anywhere: boolean } => {
+  const base = roleBase(j);
+  const labels = matchedLocationLabels(j.locations, s);
+  return {
+    base,
+    keys: labels.map((label) => `${base}\u0000${label}`),
+    anywhere: labels.length > 0 && labels.every((l) => l === REMOTE_US_LABEL),
+  };
 };
 
 /** How far back an applied or hidden role still covers a new copy of it. */
@@ -171,8 +193,25 @@ export const loadHandledRoles = async (
         gte(jobs.firstSeenAt, new Date(now.getTime() - HANDLED_ROLE_DAYS * 24 * HOUR)),
       ),
     );
-  const keys = new Set(rows.flatMap((r) => roleKeys(r, s)));
-  return (j) => j.state === "new" && roleKeys(j, s).some((k) => keys.has(k));
+  const keys = new Set<string>();
+  const bases = new Set<string>();
+  const anywhereBases = new Set<string>();
+  for (const r of rows) {
+    const role = roleKeys(r, s);
+    for (const k of role.keys) keys.add(k);
+    if (role.keys.length > 0) bases.add(role.base);
+    if (role.anywhere) anywhereBases.add(role.base);
+  }
+  return (j) => {
+    if (j.state !== "new") return false;
+    const role = roleKeys(j, s);
+    if (role.keys.length === 0) return false;
+    return (
+      role.keys.some((k) => keys.has(k)) ||
+      anywhereBases.has(role.base) ||
+      (role.anywhere && bases.has(role.base))
+    );
+  };
 };
 
 export interface JobList {

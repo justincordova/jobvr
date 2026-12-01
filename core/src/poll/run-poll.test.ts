@@ -1080,12 +1080,24 @@ describe("runPoll: several lists", () => {
         source: "jobright",
         locations: ["New York, NY, United States"],
       }),
+      // A cohort's dates in the title, and no city: still the same role
+      sjJob("j3", "Globex", "Software Engineer (Dec 2025-Aug 2027)", "https://jobright.test/3", {
+        source: "jobright",
+        locations: ["United States"],
+      }),
+      // A specialty in brackets is another role
+      sjJob("j4", "Globex", "Software Engineer (Backend)", "https://jobright.test/4", {
+        source: "jobright",
+      }),
     ];
     clock = new Date(T0.getTime() + HOUR);
     await pollWith([jr]);
     expect((await allJobs()).map((j) => j.id)).toContain("jr:j2");
     const feed = await listJobs(database.db, [...env.registry, jr], {}, clock);
-    expect(feed.jobs.map((j) => j.id)).not.toContain("jr:j2");
+    const ids = feed.jobs.map((j) => j.id);
+    expect(ids).not.toContain("jr:j2");
+    expect(ids).not.toContain("jr:j3");
+    expect(ids).toContain("jr:j4");
     // Undoing the application lets the copy back
     await setJobState(database.db, "sj:s1", "new", clock);
     const back = await listJobs(database.db, [...env.registry, jr], {}, clock);
