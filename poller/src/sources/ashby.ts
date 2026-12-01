@@ -7,7 +7,14 @@ import {
   validateItems,
 } from "@jobvr/core";
 import { z } from "zod";
-import { boardSlugOn, decodeSlug, probeBoard, REMOTE_US } from "./shared";
+import {
+  boardSlugOn,
+  decodeSlug,
+  isUsCountry,
+  probeBoard,
+  REMOTE_US,
+  remoteAbroad,
+} from "./shared";
 
 const Address = z
   .object({ postalAddress: z.object({ addressCountry: z.string().nullish() }).nullish() })
@@ -42,8 +49,6 @@ const RawJob = z.object({
 });
 
 const Response = z.object({ jobs: z.array(z.unknown()) });
-
-const US_COUNTRIES = new Set(["usa", "us", "united states", "united states of america"]);
 
 const INTERVALS: Record<string, Salary["interval"]> = {
   "1 HOUR": "hour",
@@ -107,12 +112,13 @@ export const ashby: SourceAdapter = {
     const { jobs, invalidCount, invalidIds } = validateItems("ashby", items, RawJob, (j) => {
       // Unlisted jobs are treated as absent (closures see them as removed)
       if (j.isListed === false) return null;
-      const locations = [j.location, ...(j.secondaryLocations ?? []).map((s) => s.location)].filter(
+      const listed = [j.location, ...(j.secondaryLocations ?? []).map((s) => s.location)].filter(
         (l): l is string => Boolean(l),
       );
       // `isRemote` is not used: it is true for Hybrid jobs too
-      const country = j.address?.postalAddress?.addressCountry?.trim().toLowerCase();
-      if (j.workplaceType === "Remote" && country && US_COUNTRIES.has(country)) {
+      const country = j.address?.postalAddress?.addressCountry?.trim();
+      const locations = country && !isUsCountry(country) ? remoteAbroad(listed, country) : listed;
+      if (j.workplaceType === "Remote" && country && isUsCountry(country)) {
         if (!locations.includes(REMOTE_US)) locations.push(REMOTE_US);
       }
       const salary = toSalary(j.compensation);

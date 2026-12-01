@@ -7,12 +7,25 @@ import greenhouseFixture from "./fixtures/greenhouse.json" with { type: "json" }
 import leverFixture from "./fixtures/lever.json" with { type: "json" };
 import { greenhouse, parseGreenhouseUrl } from "./greenhouse";
 import { lever, parseLeverUrl } from "./lever";
+import { isUsCountry, remoteAbroad } from "./shared";
 
 const GH = "https://boards-api.greenhouse.io/v1/boards/airtable/jobs";
 const LV = "https://api.lever.co/v0/postings/gopuff?mode=json";
 const AB = "https://api.ashbyhq.com/posting-api/job-board/livekit?includeCompensation=true";
 
 const ok = (data: unknown, etag = '"v1"') => ({ status: "ok" as const, etag, data });
+
+describe("remoteAbroad", () => {
+  it("names a bare Remote for the posting's country, so it doesn't read as the US", () => {
+    expect(remoteAbroad(["Remote", "Toronto, ON"], "CA")).toEqual([
+      "Remote - Canada",
+      "Toronto, ON",
+    ]);
+    expect(remoteAbroad(["Remote"], "Germany")).toEqual(["Remote - Germany"]);
+    expect(isUsCountry("United States")).toBe(true);
+    expect(isUsCountry("CA")).toBe(false);
+  });
+});
 
 describe("board timeouts", () => {
   it("gives whole Greenhouse, Lever and Ashby boards the long timeout, and probes the default", async () => {

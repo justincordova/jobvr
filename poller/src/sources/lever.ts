@@ -7,7 +7,15 @@ import {
   validateItems,
 } from "@jobvr/core";
 import { z } from "zod";
-import { boardSlugOn, decodeSlug, htmlToText, probeBoard, REMOTE_US } from "./shared";
+import {
+  boardSlugOn,
+  decodeSlug,
+  htmlToText,
+  isUsCountry,
+  probeBoard,
+  REMOTE_US,
+  remoteAbroad,
+} from "./shared";
 
 const RawPosting = z.object({
   id: z.string(),
@@ -97,11 +105,13 @@ export const lever: SourceAdapter = {
     const items = z.array(z.unknown()).parse(res.data);
     const companyName = ctx.companyName ?? ctx.slug;
     const { jobs, invalidCount, invalidIds } = validateItems("lever", items, RawPosting, (p) => {
-      const locations = p.categories?.allLocations?.length
+      const listed = p.categories?.allLocations?.length
         ? [...p.categories.allLocations]
         : p.categories?.location
           ? [p.categories.location]
           : [];
+      const locations =
+        p.country && !isUsCountry(p.country) ? remoteAbroad(listed, p.country) : listed;
       if (p.workplaceType === "remote" && p.country === "US" && !locations.includes(REMOTE_US)) {
         locations.push(REMOTE_US);
       }

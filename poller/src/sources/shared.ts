@@ -3,6 +3,30 @@ import { HttpError, type ProbeCtx } from "@jobvr/core";
 /** Location appended by adapters to remote US jobs (matched by the Remote-US rule). */
 export const REMOTE_US = "Remote - US";
 
+const US_NAMES = new Set(["usa", "us", "united states", "united states of america"]);
+
+/** A board's country ("US", "usa", "United States") is the US. */
+export const isUsCountry = (country: string): boolean => US_NAMES.has(country.trim().toLowerCase());
+
+const regionNames = new Intl.DisplayNames(["en"], { type: "region" });
+
+/**
+ * A bare "Remote" on a posting whose country is known and isn't the US, named
+ * for that country ("Remote - Canada"): read alone, "Remote" counts as the US.
+ * A code becomes its name, so "CA" isn't read as California.
+ */
+export const remoteAbroad = (locations: readonly string[], country: string): string[] => {
+  let name = country.trim();
+  if (/^[a-z]{2}$/i.test(name)) {
+    try {
+      name = regionNames.of(name.toUpperCase()) ?? name;
+    } catch {
+      // Not a region code: keep it as written
+    }
+  }
+  return locations.map((l) => (/^\s*remote\s*$/i.test(l) ? `Remote - ${name}` : l));
+};
+
 /**
  * A URL path segment decoded, or null when it's malformed ("acme%E0" would throw)
  * or would leave its path segment in an API URL ("%2E%2E", "a%2Fb").
