@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, gte, inArray, isNull, type SQL, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNull, or, type SQL, sql } from "drizzle-orm";
 import type { ApplicationStage, JobState, TierFilter } from "../constants";
 import type { DbOrTx } from "../db/client";
 import { companies, type JobRow, jobSources, jobs } from "../db/schema";
@@ -138,12 +138,14 @@ export const collapseReposts = <T extends JobRecord>(
 type RoleFields = Pick<JobRecord, "companyId" | "companyName" | "title" | "locations">;
 
 /**
- * Company and title, minus bracketed parts with numbers in them: a cohort's dates
- * ("Specialist Programmer (Dec 2025-Aug 2027)"), a year or a requisition number.
- * "(Backend)" stays, so different specialties stay apart.
+ * Company and title, minus bracketed parts with numbers in them and bare years: a
+ * cohort's dates ("Specialist Programmer (Dec 2025-Aug 2027)"), "[2026]", "New Grad
+ * 2026" or a requisition number. "(Backend)" stays, so specialties stay apart.
  */
 const roleBase = (j: RoleFields): string => {
-  const title = tokenize(j.title.replace(/\([^)]*\d[^)]*\)/g, " ")).join(" ");
+  const title = tokenize(j.title.replace(/\([^)]*\d[^)]*\)|\[[^\]]*\d[^\]]*\]/g, " "))
+    .filter((t) => !/^20\d\d$/.test(t))
+    .join(" ");
   return `${j.companyId ?? normalizeCompanyName(j.companyName)}\u0000${title}`;
 };
 
@@ -173,43 +175,55 @@ export const HANDLED_ROLE_DAYS = 60;
  * list can post one role again under a new id (Jobright did, for an MSCI role
  * already applied to) and name its place differently, so neither the poll's
  * merge nor `collapseReposts` catches it; that copy must not come back as new.
+ *
+ * Two jobs on the same company board are two postings (one posting is one job),
+ * so those never cover each other. A copy naming no place of yours ("United
+ * States") only counts across places for a role you applied to: hiding a remote
+ * role says nothing about the same title in your city.
  */
 export const loadHandledRoles = async (
   db: DbOrTx,
   s: Settings,
+  kindOf: (source: string) => SourceKind | undefined,
   now: Date,
 ): Promise<(j: JobRecord) => boolean> => {
-  const rows = await db
-    .select({
-      companyId: jobs.companyId,
-      companyName: jobs.companyName,
-      title: jobs.title,
-      locations: jobs.locations,
-    })
-    .from(jobs)
-    .where(
-      and(
-        inArray(jobs.state, ["applied", "hidden"]),
-        gte(jobs.firstSeenAt, new Date(now.getTime() - HANDLED_ROLE_DAYS * 24 * HOUR)),
-      ),
-    );
-  const keys = new Set<string>();
-  const bases = new Set<string>();
-  const anywhereBases = new Set<string>();
+  const cutoff = new Date(now.getTime() - HANDLED_ROLE_DAYS * 24 * HOUR);
+  const rows = await loadJobViews(
+    db,
+    and(
+      inArray(jobs.state, ["applied", "hidden"]),
+      // When it was applied to or hidden, not when it was first seen
+      or(gte(jobs.appliedAt, cutoff), gte(jobs.updatedAt, cutoff)),
+    ),
+  );
+  const boards = (j: JobRecord) =>
+    new Set(j.sources.filter((src) => kindOf(src.source) === "ats").map((src) => src.source));
+  type Handled = { boards: Set<string> };
+  const byKey = new Map<string, Handled[]>();
+  const byBase = new Map<string, Handled[]>();
+  const appliedAnywhere = new Map<string, Handled[]>();
+  const add = (map: Map<string, Handled[]>, key: string, h: Handled) =>
+    map.set(key, [...(map.get(key) ?? []), h]);
   for (const r of rows) {
     const role = roleKeys(r, s);
-    for (const k of role.keys) keys.add(k);
-    if (role.keys.length > 0) bases.add(role.base);
-    if (role.anywhere) anywhereBases.add(role.base);
+    if (role.keys.length === 0) continue;
+    const h = { boards: boards(r) };
+    for (const k of role.keys) add(byKey, k, h);
+    if (r.state !== "applied") continue;
+    add(byBase, role.base, h);
+    if (role.anywhere) add(appliedAnywhere, role.base, h);
   }
   return (j) => {
     if (j.state !== "new") return false;
     const role = roleKeys(j, s);
     if (role.keys.length === 0) return false;
+    const mine = boards(j);
+    const covers = (list: Handled[] | undefined) =>
+      list?.some((h) => ![...h.boards].some((b) => mine.has(b))) ?? false;
     return (
-      role.keys.some((k) => keys.has(k)) ||
-      anywhereBases.has(role.base) ||
-      (role.anywhere && bases.has(role.base))
+      role.keys.some((k) => covers(byKey.get(k))) ||
+      covers(appliedAnywhere.get(role.base)) ||
+      (role.anywhere && covers(byBase.get(role.base)))
     );
   };
 };
@@ -396,7 +410,8 @@ export const listJobs = async (
   const kindOf = kindLookup(registry);
   const view = query.view ?? "feed";
   const age = query.age ?? "all";
-  const tiers = query.tier ?? (view === "feed" ? s.tiersToTrack : undefined);
+  // An empty filter (`?tier=,`) filters nothing, like the other lists
+  const tiers = query.tier?.length ? query.tier : view === "feed" ? s.tiersToTrack : undefined;
   const entryOnly = query.level === "entry" || (view === "feed" && s.entryLevelOnly);
   const applyV = view === "feed" || view === "hidden";
 
@@ -406,7 +421,9 @@ export const listJobs = async (
   if (applyV) conds.push(isNull(jobs.closedAt));
 
   const entryLevel = (j: JobRecord) => isEntryLevelJob(j, s, kindOf);
-  const handled = await loadHandledRoles(db, s, now);
+  // Only the feed and "new since your last visit" leave copies out
+  const handled =
+    view === "feed" || lastVisitAt ? await loadHandledRoles(db, s, kindOf, now) : () => false;
   const isNew = (j: JobRecord) =>
     lastVisitAt !== null &&
     j.firstSeenAt > lastVisitAt &&

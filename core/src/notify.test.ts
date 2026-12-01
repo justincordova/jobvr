@@ -132,6 +132,32 @@ describe("selectPushable", () => {
       (await selectPushable(database, registry, DEFAULT_SETTINGS, NOW)).map((j) => j.id).sort(),
     ).toEqual(["grad", "plain"]);
   });
+
+  it("leaves out copies of roles applied to or hidden, not other postings", async () => {
+    const asList = (id: string) =>
+      database.db.update(jobSources).set({ source: "simplify" }).where(eq(jobSources.jobId, id));
+    // Two postings on one board with one title: hiding one leaves the other
+    await addJob("hidden-posting", { state: "hidden" });
+    await addJob("board-twin");
+    // A list's copy of a role applied to, with a cohort's dates and no city
+    await addJob("applied", { state: "applied", title: "Software Engineer, Payments" });
+    await addJob("copy", {
+      title: "Software Engineer, Payments (Dec 2025-Aug 2027)",
+      locations: ["United States"],
+    });
+    await asList("copy");
+    // Hiding a US-wide role says nothing about the same title in your city
+    await addJob("hidden-remote", {
+      state: "hidden",
+      title: "Software Engineer, Search",
+      locations: ["United States"],
+    });
+    await asList("hidden-remote");
+    await addJob("search-nyc", { title: "Software Engineer, Search" });
+    await asList("search-nyc");
+    const ids = (await selectPushable(database, registry, DEFAULT_SETTINGS, NOW)).map((j) => j.id);
+    expect(ids.sort()).toEqual(["board-twin", "search-nyc"]);
+  });
 });
 
 describe("buildPush", () => {

@@ -103,7 +103,7 @@ export const selectPushable = async (
     ),
   );
   const kindOf = kindLookup(registry);
-  const handled = await loadHandledRoles(database.db, settings, now);
+  const handled = await loadHandledRoles(database.db, settings, kindOf, now);
   return candidates.filter((j) => isFreshMatch(j, settings, kindOf, now) && !handled(j));
 };
 
