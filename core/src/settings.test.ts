@@ -56,5 +56,25 @@ describe("settings", () => {
     ).toBe(false);
     expect(SettingsPatchSchema.safeParse({ roleKeywords: [] }).success).toBe(false);
     expect(SettingsPatchSchema.safeParse({ excludeKeywords: [] }).success).toBe(true);
+    // No tier would empty the feed and stop every board's checks
+    expect(SettingsPatchSchema.safeParse({ tiersToTrack: [] }).success).toBe(false);
+  });
+
+  it("rejects keywords that can't match, and keeps each word once", () => {
+    expect(SettingsPatchSchema.safeParse({ roleKeywords: ["++"] }).success).toBe(false);
+    expect(
+      SettingsPatchSchema.parse({ excludeKeywords: ["Senior", "senior", "co-op", "co op"] })
+        .excludeKeywords,
+    ).toEqual(["Senior", "co-op"]);
+  });
+
+  it("rounds poll and push intervals up to the scheduler's 5 minutes", () => {
+    expect(SettingsPatchSchema.parse({ pollEveryMinutes: 7 }).pollEveryMinutes).toBe(10);
+    expect(SettingsPatchSchema.parse({ pushEveryMinutes: 30 }).pushEveryMinutes).toBe(30);
+  });
+
+  it("drops a stored word that no longer passes, not the whole list", () => {
+    const stored = parseStoredSettings({ excludeKeywords: ["senior", "++"] });
+    expect(stored.excludeKeywords).toEqual(["senior"]);
   });
 });

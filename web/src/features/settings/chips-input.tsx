@@ -42,6 +42,8 @@ export function ChipsInput({
       e.preventDefault()
       add(text)
     } else if (e.key === 'Backspace' && !text && value.length) {
+      // A held key would arm and remove in one press
+      if (e.repeat) return
       if (armed) onChange(value.slice(0, -1))
       setArmed(!armed)
     } else if (armed) {

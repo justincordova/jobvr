@@ -47,6 +47,15 @@ export const SettingsPayload = z
 
 export const SettingsResponse = envelope(SettingsPayload);
 
-export const SettingsPatchBody = SettingsPatchSchema.refine((b) => Object.keys(b).length > 0, {
-  error: "Provide at least one setting to update",
-}).openapi("SettingsPatch");
+export const SettingsPatchBody = SettingsPatchSchema.extend({
+  /**
+   * Optional: each changed setting as the client last read it. If one has changed
+   * since (saved from another device), the update is refused (409) instead of
+   * overwriting that change.
+   */
+  expected: z.record(z.string(), z.unknown()).optional(),
+})
+  .refine((b) => Object.keys(b).some((k) => k !== "expected"), {
+    error: "Provide at least one setting to update",
+  })
+  .openapi("SettingsPatch");

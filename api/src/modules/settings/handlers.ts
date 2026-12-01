@@ -12,8 +12,8 @@ export const getHandler: RouteHandler<typeof routes.get, AppBindings> = async (c
 
 export const updateHandler: RouteHandler<typeof routes.update, AppBindings> = async (c) => {
   const { database, registry, now, tierRater } = c.var.deps;
-  const patch = c.req.valid("json");
+  const { expected, ...patch } = c.req.valid("json");
   assertKnownSources(registry, patch);
-  await updateSettings(database.db, patch);
+  await updateSettings(database.db, patch, expected);
   return ok(c, await loadSettingsPayload(database.db, registry, now(), tierRater?.model ?? null));
 };

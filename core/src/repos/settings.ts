@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import type { DbOrTx } from "../db/client";
 import { settings } from "../db/schema";
+import { ConflictError } from "../errors";
 import {
   DEFAULT_SETTINGS,
   parseStoredSettings,
@@ -112,13 +113,32 @@ export const getSettingsState = async (db: DbOrTx): Promise<SettingsState> => {
 export const getSettings = async (db: DbOrTx): Promise<Settings> =>
   (await getSettingsState(db)).settings;
 
-/** Replaces each provided top-level field wholesale and validates the result. */
-export const updateSettings = async (db: DbOrTx, patch: SettingsPatch): Promise<Settings> => {
+/**
+ * Replaces each provided top-level field wholesale and validates the result.
+ * `expected` (optional) holds changed fields as the caller last read them: one
+ * that has changed since (another device saved it) refuses the whole update.
+ */
+export const updateSettings = async (
+  db: DbOrTx,
+  patch: SettingsPatch,
+  expected?: Record<string, unknown>,
+): Promise<Settings> => {
   await ensureRow(db);
   return db.transaction(async (tx) => {
     const [row] = await tx.select().from(settings).where(eq(settings.id, 1)).for("update");
     const current = parseStoredSettings(row?.data);
     const defined = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));
+    const stale = Object.keys(defined).filter(
+      (k) =>
+        expected &&
+        k in expected &&
+        JSON.stringify(expected[k]) !== JSON.stringify(current[k as keyof Settings]),
+    );
+    if (stale.length > 0) {
+      throw new ConflictError(
+        `Changed on another device since you opened Settings (${stale.join(", ")}). Reload to see it`,
+      );
+    }
     const next = SettingsSchema.parse({ ...current, ...defined });
     await tx.update(settings).set({ data: next }).where(eq(settings.id, 1));
     return next;

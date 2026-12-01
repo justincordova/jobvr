@@ -1,5 +1,12 @@
 import { createRoute } from "@hono/zod-openapi";
-import { bodyErrors, commonErrors, json, validationError, writeErrors } from "@/lib/routes";
+import {
+  bodyErrors,
+  commonErrors,
+  conflict,
+  json,
+  validationError,
+  writeErrors,
+} from "@/lib/routes";
 import { SettingsPatchBody, SettingsResponse } from "./schemas";
 
 const tags = ["settings"];
@@ -26,6 +33,7 @@ export const update = createRoute({
   responses: {
     200: json(SettingsResponse, "Updated settings"),
     400: validationError,
+    409: conflict,
     ...bodyErrors,
     ...writeErrors,
     ...commonErrors,

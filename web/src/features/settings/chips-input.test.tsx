@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it } from 'vitest'
@@ -27,5 +27,15 @@ describe('ChipsInput', () => {
     await userEvent.type(input, '{Backspace}')
     expect(screen.queryByRole('button', { name: 'Remove b' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Remove a' })).toBeInTheDocument()
+  })
+
+  it('ignores a held Backspace repeating', () => {
+    render(<Harness initial={['a', 'b']} />)
+    const input = screen.getByLabelText('Keywords')
+    fireEvent.keyDown(input, { key: 'Backspace' })
+    fireEvent.keyDown(input, { key: 'Backspace', repeat: true })
+    fireEvent.keyDown(input, { key: 'Backspace', repeat: true })
+    expect(screen.getAllByRole('button', { name: /Remove/ })).toHaveLength(2)
+    expect(screen.getByText('Press Backspace again to remove b')).toBeInTheDocument()
   })
 })

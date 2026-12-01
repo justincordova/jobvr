@@ -591,5 +591,17 @@ describe("settings routes", () => {
     ).toBe(400);
     expect((await client.api.settings.$patch({ json: { maxJobAgeHours: 0 } })).status).toBe(400);
     expect((await client.api.settings.$patch({ json: {} })).status).toBe(400);
+    expect((await client.api.settings.$patch({ json: { expected: {} } })).status).toBe(400);
+
+    // Saved from a device that read 48 before another changed it: refused, not overwritten
+    await client.api.settings.$patch({ json: { maxJobAgeHours: 72 } });
+    const stale = await client.api.settings.$patch({
+      json: { maxJobAgeHours: 24, expected: { maxJobAgeHours: 48 } },
+    });
+    expect(stale.status).toBe(409);
+    const fresh = await client.api.settings.$patch({
+      json: { maxJobAgeHours: 24, expected: { maxJobAgeHours: 72 } },
+    });
+    expect(fresh.status).toBe(200);
   });
 });

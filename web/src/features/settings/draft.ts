@@ -47,9 +47,10 @@ export function settingsProblems(s: Settings): Partial<Record<Key, string>> {
   return out
 }
 
-/** Names for the save bar, which says what to fix wherever it is on the page. */
-export const PROBLEM_LABELS: Partial<Record<Key, string>> = {
+/** Names for the save bar, which says what changed or what to fix wherever it is on the page. */
+export const SETTING_LABELS: Record<Key, string> = {
   tiersToTrack: 'Tiers to track',
+  entryLevelOnly: 'Entry level only',
   experienceCutoffYears: 'Years of experience',
   minSalaryUsd: 'Minimum salary',
   pushEveryMinutes: 'Push every',
@@ -60,6 +61,13 @@ export const PROBLEM_LABELS: Partial<Record<Key, string>> = {
   locations: 'Places',
   roleKeywords: 'Role keywords',
   levelKeywords: 'Level keywords',
+  excludeKeywords: 'Exclude keywords',
+  simplifyCategories: 'Trusted categories',
+  requireLevelOnBoards: 'Boards level',
+  applyLevelToSimplify: 'Lists level',
+  disabledSources: 'Sources',
+  suggestCompanies: 'Add companies',
+  showSimplifyJobs: 'Lists-only roles',
 }
 
 /**
@@ -70,11 +78,23 @@ export const PROBLEM_LABELS: Partial<Record<Key, string>> = {
 export function useDraft(settings: Settings) {
   const [draft, setDraft] = useState(settings)
   const [baseline, setBaseline] = useState(settings)
+  // Each setting being edited as it was saved when the edit began, kept when the
+  // saved settings move underneath: the save sends them so the server can refuse
+  // to overwrite a change made elsewhere since
+  const [editedFrom, setEditedFrom] = useState<Partial<Settings>>({})
   if (baseline !== settings) {
-    const untouched = (Object.keys(settings) as Key[]).filter((k) => same(draft[k], baseline[k]))
+    const keys = Object.keys(settings) as Key[]
+    const untouched = keys.filter((k) => same(draft[k], baseline[k]))
+    const touched = keys.filter((k) => !same(draft[k], baseline[k]) && !(k in editedFrom))
     setBaseline(settings)
     setDraft({ ...draft, ...Object.fromEntries(untouched.map((k) => [k, settings[k]])) })
+    if (touched.length > 0) {
+      setEditedFrom({ ...Object.fromEntries(touched.map((k) => [k, baseline[k]])), ...editedFrom })
+    }
   }
+  /** What `keys` were when their edits began, for the save's conflict check. */
+  const expected = (keys: Key[]): Partial<Settings> =>
+    Object.fromEntries(keys.map((k) => [k, k in editedFrom ? editedFrom[k] : settings[k]]))
   const changed = (Object.keys(draft) as Key[]).filter((k) => !same(draft[k], settings[k]))
   const set = <K extends Key>(key: K, value: Settings[K]) =>
     setDraft((d) => ({ ...d, [key]: value }))
@@ -83,6 +103,12 @@ export function useDraft(settings: Settings) {
   const [version, setVersion] = useState(0)
   const reset = () => {
     setDraft(settings)
+    setEditedFrom({})
+    setVersion((v) => v + 1)
+  }
+  /** Undoes a Discard: puts back `keys` as they were in `prev`. */
+  const restore = (prev: Settings, keys: Key[]) => {
+    setDraft((d) => ({ ...d, ...Object.fromEntries(keys.map((k) => [k, prev[k]])) }))
     setVersion((v) => v + 1)
   }
   /**
@@ -91,6 +117,7 @@ export function useDraft(settings: Settings) {
    */
   const commit = (saved: Settings, sent: Settings) => {
     setBaseline(saved)
+    setEditedFrom({})
     setDraft((d) => ({
       ...d,
       ...Object.fromEntries(
@@ -98,5 +125,8 @@ export function useDraft(settings: Settings) {
       ),
     }))
   }
-  return { draft, set, changed, problems, reset, commit, version }
+  /** After a refused save: `keys` were saved as `fresh` elsewhere; the next save replaces that. */
+  const overwrite = (keys: Key[], fresh: Settings) =>
+    setEditedFrom((e) => ({ ...e, ...Object.fromEntries(keys.map((k) => [k, fresh[k]])) }))
+  return { draft, set, changed, problems, reset, restore, commit, version, expected, overwrite }
 }

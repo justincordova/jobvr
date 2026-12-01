@@ -16,10 +16,11 @@ import { relative } from '@/lib/format'
 import { pollStatus } from '@/lib/poll-status'
 import type { Settings, SettingsPayload } from '@/lib/types'
 import { ChipsInput } from './chips-input'
-import { LIMITS, PROBLEM_LABELS, useDraft } from './draft'
+import { LIMITS, SETTING_LABELS, useDraft } from './draft'
 import { Card, Field, LocationsEditor, NumberInput, TierPicker, Toggle } from './parts'
 
 type Key = keyof Settings
+type SettingsPatch = Parameters<typeof api.api.settings.$patch>[0]['json']
 
 /** The page's groups, in order, and the settings each one holds. */
 const GROUPS = [
@@ -55,21 +56,28 @@ const GROUPS = [
   },
 ] as const satisfies readonly { id: string; label: string; keys: readonly Key[] }[]
 
+const groupOf = (key: Key) =>
+  GROUPS.find((g) => (g.keys as readonly Key[]).includes(key))?.id ?? GROUPS[0].id
+
 function SaveBar({
-  count,
+  changed,
   problem,
+  onProblem,
   pending,
   onSave,
   onDiscard,
 }: {
-  count: number
+  /** Names of the changed settings. */
+  changed: string[]
   /** The first thing to fix before saving, if any. */
   problem?: string
+  /** Shows the field the problem is in. */
+  onProblem: () => void
   pending: boolean
   onSave: () => void
   onDiscard: () => void
 }) {
-  const open = count > 0
+  const open = changed.length > 0
   // Lets the scroll buttons step up out of its way
   useEffect(() => {
     document.body.toggleAttribute('data-savebar', open)
@@ -85,15 +93,22 @@ function SaveBar({
     >
       <div className="flex w-full max-w-md items-center gap-3 rounded-xl border border-signal/40 bg-raised/95 py-2 pr-2 pl-4 shadow-2xl shadow-black/50 backdrop-blur-md">
         <span className="size-2 shrink-0 animate-pulse rounded-full bg-signal" aria-hidden />
-        {/* Only the text is live, and it changes with the count, not every keystroke */}
+        {/* Only the text is live, and it changes with what's changed, not every keystroke */}
         <p role="status" className="min-w-0 flex-1 text-sm">
           {problem ? (
-            <span className="text-stop">{problem}</span>
+            <button
+              type="button"
+              onClick={onProblem}
+              className="text-left text-stop underline-offset-2 hover:underline"
+            >
+              {problem}
+            </button>
           ) : (
             open && (
-              <>
-                {count} unsaved change{count === 1 ? '' : 's'}
-              </>
+              <span className="line-clamp-2">
+                <span className="text-dim">Unsaved: </span>
+                {changed.join(', ')}
+              </span>
             )
           )}
         </p>
@@ -260,10 +275,11 @@ function StoreWindow({ value, onChange }: { value: number; onChange: (n: number)
 function SettingsForm({ payload, header }: { payload: SettingsPayload; header: ReactNode }) {
   const qc = useQueryClient()
   const toast = useToast()
-  const { draft, set, changed, problems, reset, commit, version } = useDraft(payload.settings)
+  const { draft, set, changed, problems, reset, restore, commit, version, expected, overwrite } =
+    useDraft(payload.settings)
   const [advanced, setAdvanced] = useState(false)
   const save = useMutation({
-    mutationFn: ({ json }: { json: Partial<Settings>; sent: Settings }) =>
+    mutationFn: ({ json }: { json: SettingsPatch; sent: Settings; keys: Key[] }) =>
       unwrap(api.api.settings.$patch({ json })),
     onSuccess: (data, { sent }) => {
       qc.setQueryData(queryKeys.settings, data)
@@ -271,7 +287,20 @@ function SettingsForm({ payload, header }: { payload: SettingsPayload; header: R
       void qc.invalidateQueries({ queryKey: queryKeys.allJobs })
       toast('Settings saved: they apply from the next poll')
     },
-    onError: (err) => toast.error(err.message),
+    onError: async (err, { keys }) => {
+      if ((err as { status?: number }).status !== 409) {
+        toast.error(err.message)
+        return
+      }
+      // Saved from another device since: show that, keep this edit, and let a second
+      // Save replace it knowingly
+      await qc.refetchQueries({ queryKey: queryKeys.settings })
+      const fresh = qc.getQueryData<SettingsPayload>(queryKeys.settings)?.settings
+      if (fresh) overwrite(keys, fresh)
+      toast.error(
+        'Saved from another device while you were editing. Your changes are kept: check them and save again to replace that',
+      )
+    },
   })
   const firstProblem = GROUPS.flatMap((g) => g.keys as readonly Key[])
     .map((k) => [k, problems[k]] as const)
@@ -610,16 +639,26 @@ function SettingsForm({ payload, header }: { payload: SettingsPayload; header: R
       </div>
 
       <SaveBar
-        count={changed.length}
-        problem={firstProblem && `${PROBLEM_LABELS[firstProblem[0]]}: ${firstProblem[1]}`}
+        changed={changed.map((k) => SETTING_LABELS[k])}
+        problem={firstProblem && `${SETTING_LABELS[firstProblem[0]]}: ${firstProblem[1]}`}
+        onProblem={() => firstProblem && pick(groupOf(firstProblem[0]))}
         pending={save.isPending}
         onSave={() =>
           save.mutate({
-            json: Object.fromEntries(changed.map((k) => [k, draft[k]])) as Partial<Settings>,
+            json: {
+              ...(Object.fromEntries(changed.map((k) => [k, draft[k]])) as Partial<Settings>),
+              expected: expected(changed),
+            },
             sent: draft,
+            keys: changed,
           })
         }
-        onDiscard={reset}
+        onDiscard={() => {
+          const prev = draft
+          const keys = changed
+          reset()
+          toast.undoable('Changes discarded', { undo: () => restore(prev, keys) })
+        }}
       />
 
       <Dialog open={blocker.status === 'blocked'} onOpenChange={(o) => !o && blocker.reset?.()}>

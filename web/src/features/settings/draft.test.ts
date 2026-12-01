@@ -104,4 +104,22 @@ describe('useDraft', () => {
     expect(result.current.draft.roleKeywords).toEqual(['software', 'swe'])
     expect(result.current.changed).toEqual([])
   })
+
+  it('remembers what an edited setting was when the edit began, for the conflict check', () => {
+    const { result, rerender } = renderHook(({ settings }) => useDraft(settings), {
+      initialProps: { settings: SETTINGS },
+    })
+    act(() => result.current.set('excludeKeywords', ['senior']))
+    // Another device saves a different list meanwhile
+    rerender({ settings: { ...SETTINGS, excludeKeywords: ['staff'] } })
+    expect(result.current.draft.excludeKeywords).toEqual(['senior'])
+    expect(result.current.expected(['excludeKeywords'])).toEqual({
+      excludeKeywords: SETTINGS.excludeKeywords,
+    })
+    // Refused once; the next save replaces the other device's list knowingly
+    act(() =>
+      result.current.overwrite(['excludeKeywords'], { ...SETTINGS, excludeKeywords: ['staff'] }),
+    )
+    expect(result.current.expected(['excludeKeywords'])).toEqual({ excludeKeywords: ['staff'] })
+  })
 })

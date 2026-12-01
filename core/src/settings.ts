@@ -6,10 +6,35 @@ import {
   RETENTION_MARGIN_DAYS,
   TIER_FILTERS,
 } from "./constants";
+import { tokenize } from "./normalize";
 
 export const REMOTE_US_LABEL = "Remote-US";
 
-const keyword = z.string().trim().min(1).max(100);
+// Matching reads words: "++" would pass a length check and never match anything
+const keyword = z
+  .string()
+  .trim()
+  .min(1)
+  .max(100)
+  .refine((k) => tokenize(k).length > 0, { error: "Use letters or digits" });
+/** A keyword list, each word once whatever its case. */
+const keywords = () => z.array(keyword);
+const unique = (list: string[]) => {
+  const seen = new Set<string>();
+  return list.filter((k) => {
+    const key = tokenize(k).join(" ");
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+};
+/** The scheduler ticks every 5 minutes, so that's the cadence anything else becomes. */
+const minutes = z
+  .number()
+  .int()
+  .min(5)
+  .max(1440)
+  .transform((m) => Math.ceil(m / 5) * 5);
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, { error: "Use HH:MM (24 h)" });
 
 export const NamedLocationSchema = z
@@ -45,23 +70,27 @@ const fields = {
         });
       }
     }),
-  tiersToTrack: z.array(z.enum(TIER_FILTERS)).transform((t) => [...new Set(t)]),
+  // None would empty the feed and stop every board's checks
+  tiersToTrack: z
+    .array(z.enum(TIER_FILTERS))
+    .min(1, { error: "Track at least one tier" })
+    .transform((t) => [...new Set(t)]),
   /** Feed and pushes: only titles that say entry level, plus everything on the new-grad lists. */
   entryLevelOnly: z.boolean(),
-  roleKeywords: z.array(keyword).min(1).max(100),
-  levelKeywords: z.array(keyword).min(1).max(100),
-  excludeKeywords: z.array(keyword).max(100),
+  roleKeywords: keywords().min(1).max(100).transform(unique),
+  levelKeywords: keywords().min(1).max(100).transform(unique),
+  excludeKeywords: keywords().max(100).transform(unique),
   applyLevelToSimplify: z.boolean(),
   /** Off: plain titles like "Software Engineer" count; only seniority is excluded. */
   requireLevelOnBoards: z.boolean(),
-  simplifyCategories: z.array(keyword).max(50),
+  simplifyCategories: keywords().max(50).transform(unique),
   /** Hide board jobs whose description asks for this many years or more; 0 = off. */
   experienceCutoffYears: z.number().int().min(0).max(20),
   /** The poller stores jobs posted within this many days (the store window). */
   storeWindowDays: z.number().int().min(7).max(120),
   maxJobAgeHours: z.number().int().min(1).max(168),
-  pollEveryMinutes: z.number().int().min(5).max(1440),
-  pushEveryMinutes: z.number().int().min(5).max(1440),
+  pollEveryMinutes: minutes,
+  pushEveryMinutes: minutes,
   quietHours: z.object({ start: hhmm, end: hhmm }),
   minSalaryUsd: z.number().int().min(0),
   /** Validated against the source registry by the API. */
@@ -228,6 +257,7 @@ export const SettingsPatchSchema = z.object(fields).partial();
 export type SettingsPatch = z.infer<typeof SettingsPatchSchema>;
 
 const LEGACY_SOURCES = ["greenhouse", "lever", "ashby", "simplify"];
+const KEYWORD_LISTS = ["roleKeywords", "levelKeywords", "excludeKeywords", "simplifyCategories"];
 
 /**
  * Parse stored settings JSON. Missing or invalid fields fall back to their
@@ -246,6 +276,18 @@ export const parseStoredSettings = (data: unknown): Settings => {
     raw.tiersToTrack = [
       ...new Set(raw.tiersToTrack.map((t) => (typeof t === "string" ? (LEGACY_TIERS[t] ?? t) : t))),
     ];
+  }
+  // A word stored before a rule tightened is dropped, not the whole list with it
+  for (const key of KEYWORD_LISTS) {
+    const list = raw[key];
+    if (Array.isArray(list)) raw[key] = list.filter((k) => keyword.safeParse(k).success);
+  }
+  if (Array.isArray(raw.locations)) {
+    raw.locations = raw.locations.map((loc) =>
+      loc && typeof loc === "object" && Array.isArray(loc.aliases)
+        ? { ...loc, aliases: loc.aliases.filter((a: unknown) => keyword.safeParse(a).success) }
+        : loc,
+    );
   }
   for (const [key, schema] of Object.entries(fields)) {
     if (!(key in raw)) continue;
