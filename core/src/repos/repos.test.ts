@@ -157,6 +157,14 @@ describe("companies repo", () => {
     expect((await findCompanyByName(db, "Bask"))?.id).toBe(c.id);
     // Back again: the current name isn't its own alias
     expect((await updateCompany(db, c.id, { name: "Bask" })).aliases).toEqual(["bask health"]);
+    // Its old name can't become a second company, by adding or by renaming another
+    await expect(
+      createCompany(db, { ...base, name: "Bask Health", slug: "bask2" }),
+    ).rejects.toBeInstanceOf(ConflictError);
+    const other = await createCompany(db, { ...base, name: "Other Co", slug: "other-co" });
+    await expect(updateCompany(db, other.id, { name: "Bask Health" })).rejects.toBeInstanceOf(
+      ConflictError,
+    );
   });
 
   it("closes the old board's jobs when a company moves to another ATS", async () => {
@@ -253,5 +261,11 @@ describe("companies repo", () => {
     expect(moved).toMatchObject({ status: "ok", track: true });
     const back = await updateCompany(db, c.id, { ats: "other", slug: null });
     expect(back).toMatchObject({ status: "manual_only", track: false });
+    // Another ATS without a slug: the old one isn't carried over to it
+    await updateCompany(db, c.id, { ats: "ashby", slug: "boardless", track: true });
+    await expect(updateCompany(db, c.id, { ats: "lever" })).rejects.toThrow(/needs a slug/);
+    expect(await updateCompany(db, c.id, { ats: "lever", track: false })).toMatchObject({
+      slug: null,
+    });
   });
 });

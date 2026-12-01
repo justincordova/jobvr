@@ -83,6 +83,20 @@ const toHealth = (s: SourceStateRow | null): CompanyHealth | null =>
 const conflict = () =>
   new ConflictError("A company with the same name or the same ATS + slug already exists");
 
+/**
+ * Another company already answers to this name as an alias (its old name, or one
+ * merged into it): a second row would take that company's list jobs from it.
+ */
+const assertNameFree = async (db: DbOrTx, normalized: string, self?: string): Promise<void> => {
+  const [other] = await db
+    .select({ id: companies.id, name: companies.name })
+    .from(companies)
+    .where(sql`${normalized} = ANY(${companies.aliases})`);
+  if (other && other.id !== self) {
+    throw new ConflictError(`That name is already listed as ${other.name}`);
+  }
+};
+
 export const listCompanies = (db: DbOrTx): Promise<CompanyRow[]> =>
   db.select().from(companies).orderBy(asc(companies.name));
 
@@ -208,6 +222,7 @@ export const createCompany = async (db: DbOrTx, input: CompanyInput): Promise<Co
   if (violation) throw new InvalidError(violation);
   try {
     return await db.transaction(async (tx) => {
+      await assertNameFree(tx, values.normalizedName);
       const [row] = await tx.insert(companies).values(values).returning();
       if (!row) throw new Error("insert returned no row");
       await linkUnlinkedJobs(tx, row);
@@ -239,7 +254,9 @@ export const updateCompany = async (
       // a board left `manual_only` would never be polled
       const movedStatus: CompanyStatus | null =
         ats === current.ats ? null : ats === OTHER_ATS_ID ? "manual_only" : "ok";
-      const slug = patch.slug !== undefined ? clean(patch.slug) : current.slug;
+      // The old board's slug means nothing on another ATS (it may be someone else's board)
+      const slug =
+        patch.slug !== undefined ? clean(patch.slug) : ats === current.ats ? current.slug : null;
       // Off "other" (never tracked) onto a board with a slug: polled from now on
       const movedTrack =
         ats === OTHER_ATS_ID ? false : current.ats === OTHER_ATS_ID && slug ? true : current.track;
@@ -259,6 +276,7 @@ export const updateCompany = async (
       };
       const normalizedName = normalizeCompanyName(next.name);
       if (!normalizedName) throw new InvalidError("Company name is empty");
+      if (normalizedName !== current.normalizedName) await assertNameFree(tx, normalizedName, id);
       const violation = checkCompanyInvariants(next);
       if (violation) throw new InvalidError(violation);
 

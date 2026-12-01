@@ -37,7 +37,9 @@ export const EnvSchema = z.object({
     .enum(["true", "false"])
     .default("false")
     .transform((value) => value === "true"),
-  REQUEST_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
+  // Adding a company needs ~20 s at most (board search, then up to 10 s of AI rating):
+  // less would answer 503 while the add still goes through, and a retry then gets a 409
+  REQUEST_TIMEOUT_MS: z.coerce.number().int().min(20_000).default(30_000),
   DATABASE_URL: z
     .string()
     .min(1)
