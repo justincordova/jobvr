@@ -7,7 +7,7 @@ import type { Job, JobList } from '@/lib/types'
 type JobState = Job['state']
 type JobStage = Job['stage']
 
-const JOB_STATE_KEY = ['job-state'] as const
+export const JOB_STATE_KEY = ['job-state'] as const
 /** The toasts the feed's "u" may undo. */
 export const JOB_UNDO_SCOPE = 'jobs'
 

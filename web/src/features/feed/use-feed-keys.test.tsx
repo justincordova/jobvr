@@ -94,6 +94,16 @@ describe('feed keyboard triage', () => {
     open.mockRestore()
   })
 
+  it('works with Caps Lock on', async () => {
+    const onState = vi.fn()
+    render(<Feed onState={onState} onView={vi.fn()} />)
+    const user = userEvent.setup()
+    await user.keyboard('JJ')
+    expect(current()).toBe('Role 2')
+    await user.keyboard('S')
+    expect(onState).toHaveBeenCalledWith('2', 'saved')
+  })
+
   it('ignores keys typed into fields and with modifiers', async () => {
     const onState = vi.fn()
     render(

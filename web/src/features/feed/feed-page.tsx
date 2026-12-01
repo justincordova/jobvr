@@ -16,6 +16,7 @@ import { Reveal } from '@/components/ui/reveal'
 import { api, queryKeys, unwrap } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import type { Job, JobList } from '@/lib/types'
+import { useOnline } from '@/lib/use-online'
 import { AppliedOverview } from './applied-overview'
 import { takeReturned } from './apply-prompt'
 import { FEED_GRID } from './columns'
@@ -44,6 +45,7 @@ import {
   captureFirstResponse,
   dismissBanner,
   isSessionNew,
+  releaseCapture,
   sessionNewCount,
   sessionNewJobs,
 } from './visit-session'
@@ -175,7 +177,9 @@ function JobsPage({ search }: { search: FeedSearch }) {
   })
   const { mutate: recordVisit } = useMutation({
     mutationFn: () => unwrap(api.api.jobs.visit.$post()),
+    onError: releaseCapture,
   })
+  const online = useOnline()
   const { setState, setStage } = useJobActions()
   const { mutate: changeState } = setState
   const { mutate: changeStage } = setStage
@@ -194,7 +198,7 @@ function JobsPage({ search }: { search: FeedSearch }) {
         .getQueriesData<JobList>({ queryKey: queryKeys.allJobs })
         .flatMap(([, cached]) => cached?.jobs ?? [])
         .find((j) => j.id === id)
-      if (!job || (job.state !== 'new' && job.state !== 'saved')) return
+      if (!job || !stillUndecided(qc, id)) return
       const title = job.title.length > 50 ? `${job.title.slice(0, 48).trimEnd()}…` : job.title
       toast.dismiss(APPLY_PROMPT)
       askedAbout.current = job.id
@@ -233,12 +237,13 @@ function JobsPage({ search }: { search: FeedSearch }) {
 
   const plainFeed = countsAsVisit(search)
   useEffect(() => {
-    if (!plainFeed || !jobs.data || jobs.isPlaceholderData) return
+    // The service worker's saved copy would lock in a stale "new since last visit"
+    if (!plainFeed || !online || !jobs.data || jobs.isPlaceholderData) return
     if (captureFirstResponse(jobs.data)) {
       qc.setQueryData(BANNER_KEY, { ...jobs.data, jobs: jobs.data.newJobs })
       recordVisit()
     }
-  }, [plainFeed, jobs.data, jobs.isPlaceholderData, recordVisit, qc])
+  }, [plainFeed, online, jobs.data, jobs.isPlaceholderData, recordVisit, qc])
 
   // The row handlers are stable, so the memoized rows re-render only when their own props change
   const sources = settings.data?.sources
@@ -369,13 +374,13 @@ function JobsPage({ search }: { search: FeedSearch }) {
       ) : list.length === 0 ? (
         <EmptyState
           icon={empty.icon}
-          title={filtered && view === 'feed' ? 'No matches' : empty.title}
+          title={filtered || narrowAge ? 'No matches' : empty.title}
           body={
             filtered
               ? search.q
                 ? `Nothing matches “${search.q}” here. Check the spelling or pick more tiers.`
                 : 'Nothing in these tiers. Pick more to see more.'
-              : narrowAge && view === 'feed'
+              : narrowAge
                 ? 'Nothing posted in this window. Try a wider age range.'
                 : empty.body
           }

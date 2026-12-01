@@ -4,6 +4,7 @@ import { Building2, CloudOff, Settings } from 'lucide-react'
 import { type ComponentType, useEffect, useRef } from 'react'
 import { api, queryKeys, unwrap } from '@/lib/api'
 import { ScrollNav } from '@/components/scroll-nav'
+import { JOB_STATE_KEY } from '@/features/feed/use-job-actions'
 import { cn } from '@/lib/cn'
 import { relative } from '@/lib/format'
 import { pollStatus } from '@/lib/poll-status'
@@ -155,7 +156,9 @@ function useRefreshAfterPoll() {
   const finished = data?.lastPollOkAt
   const seen = useRef(finished)
   useEffect(() => {
-    if (finished && seen.current && finished !== seen.current) {
+    // A save or hide on its way would flash back; its own settling refetches anyway
+    const acting = qc.isMutating({ mutationKey: JOB_STATE_KEY }) > 0
+    if (finished && seen.current && finished !== seen.current && !acting) {
       void qc.invalidateQueries({ queryKey: queryKeys.allJobs })
     }
     seen.current = finished

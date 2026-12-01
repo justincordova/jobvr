@@ -276,7 +276,8 @@ export const JobRow = memo(function JobRow({
                 target="_blank"
                 rel="noreferrer"
                 onClick={() => noteOpened(job.id)}
-                onAuxClick={() => noteOpened(job.id)}
+                // Middle click only; a right click opens the context menu, not the posting
+                onAuxClick={(e) => e.button === 1 && noteOpened(job.id)}
                 className={cn(titleClass, 'visited:text-dim hover:underline')}
               >
                 <span className="lg:truncate">{job.title}</span>

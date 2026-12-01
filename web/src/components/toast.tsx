@@ -90,8 +90,11 @@ export const toast = Object.assign(show, {
 
 // Leaving the page shouldn't drop a deferred delete on the floor
 window.addEventListener('pagehide', () => {
+  const ran = [...pending.keys()]
   for (const run of pending.values()) run()
   pending.clear()
+  // Done already, so a page restored from the back/forward cache shouldn't offer Undo
+  for (const id of ran) close(id, false)
 })
 
 const subscribe = (l: () => void) => {

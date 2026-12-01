@@ -57,9 +57,13 @@ export function JobDetailsDialog({
   return (
     <Dialog open={current !== null} onOpenChange={onOpenChange}>
       <DialogContent
-        // Back to the row it was opened from, so j / k carry on from there
+        // Back to the row it was opened from, so j / k carry on from there; if an action
+        // took it out of the list, to the row selected in its place
         onCloseAutoFocus={(e) => {
-          const row = document.querySelector<HTMLElement>(`[data-job-id="${CSS.escape(job.id)}"] a`)
+          const row =
+            document.querySelector<HTMLElement>(
+              `[data-job-id="${CSS.escape(job.id)}"] [data-row-title]`,
+            ) ?? document.querySelector<HTMLElement>('li[aria-current] [data-row-title]')
           if (row) {
             e.preventDefault()
             row.focus({ preventScroll: true })
@@ -161,7 +165,7 @@ export function JobDetailsDialog({
                 target="_blank"
                 rel="noreferrer"
                 onClick={() => noteOpened(job.id)}
-                onAuxClick={() => noteOpened(job.id)}
+                onAuxClick={(e) => e.button === 1 && noteOpened(job.id)}
               >
                 <ExternalLink /> Open posting
               </a>

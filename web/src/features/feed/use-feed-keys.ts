@@ -102,7 +102,8 @@ export function useFeedKeys({
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return
       const { list, index, onState, onView, onHelp, onDetails } = latest.current
       const job = index >= 0 ? list[index] : undefined
-      const key = e.key
+      // Caps Lock shouldn't turn the shortcuts off ('?' and '/' have no case)
+      const key = e.key.length === 1 ? e.key.toLowerCase() : e.key
       const control = controlOf(e.target)
       // Arrows belong to a focused radio group or menu; on a row's title they move the selection
       const arrowsFree = !control || control.matches('[data-job-id] a')

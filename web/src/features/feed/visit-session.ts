@@ -22,6 +22,14 @@ export function captureFirstResponse(list: JobList): boolean {
   return true
 }
 
+/** The visit wasn't recorded, so the next response captures again. */
+export function releaseCapture() {
+  session.captured = false
+  session.count = 0
+  session.ids.clear()
+  session.jobs = []
+}
+
 export const isSessionNew = (id: string, isNew: boolean) => {
   if (isNew) session.ids.add(id)
   return session.ids.has(id)
