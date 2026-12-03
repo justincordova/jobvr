@@ -130,6 +130,7 @@ export const buildPush = (
   const kindOf = kindLookup(registry);
   const roles = collapseReposts(
     [...selected].sort((a, b) => b.effectiveAt.getTime() - a.effectiveAt.getTime()),
+    settings,
   )
     .map((j) => ({ ...j, score: scoreJob(j, settings, kindOf, now) }))
     .sort(byRank);

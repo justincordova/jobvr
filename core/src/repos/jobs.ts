@@ -111,23 +111,29 @@ const placeWords = (locations: readonly string[]): string => {
 
 /**
  * Same company, same title, same places: a company posting one role several
- * times (H2O.ai's three "Software Engineer" listings). Distinct postings stay
- * separate in the database; the feed shows one row.
+ * times (H2O.ai's three "Software Engineer" listings). Places are your location
+ * labels they match, so a list naming them its own way is the same role (Quora's
+ * remote new-grad role: "United States" on Jobright, "Remote - Multiple
+ * Locations; Canada" on Ashby); one matching none goes by its place names.
+ * Distinct postings stay separate in the database; the feed shows one row.
  */
-const repostKey = (j: JobRecord) =>
-  [
+const repostKey = (j: JobRecord, s: Pick<Settings, "locations">) => {
+  const labels = matchedLocationLabels(j.locations, s);
+  return [
     j.companyId ?? normalizeCompanyName(j.companyName),
     tokenize(j.title).join(" "),
-    placeWords(j.locations),
+    labels.length > 0 ? `@${labels.join("|")}` : placeWords(j.locations),
   ].join("\u0000");
+};
 
 /** Keeps the first (newest) job of each repost group and lists the others on it. */
 export const collapseReposts = <T extends JobRecord>(
   list: readonly T[],
+  s: Pick<Settings, "locations">,
 ): (T & { duplicateIds: string[] })[] => {
   const groups = new Map<string, T & { duplicateIds: string[] }>();
   for (const j of list) {
-    const key = repostKey(j);
+    const key = repostKey(j, s);
     const first = groups.get(key);
     if (first) first.duplicateIds.push(j.id);
     else groups.set(key, { ...j, duplicateIds: [] });
@@ -475,13 +481,13 @@ export const listJobs = async (
         gte(jobs.effectiveAt, new Date(now.getTime() - s.maxJobAgeHours * HOUR)),
       ),
     );
-    const fresh = collapseReposts(candidates.filter(isNew));
+    const fresh = collapseReposts(candidates.filter(isNew), s);
     newSinceLastVisit = fresh.length;
     newJobs = fresh.slice(0, NEW_JOBS_SHOWN).map(withFlags);
   }
 
   const sort = query.sort ?? defaultJobSort(view);
-  const scored = collapseReposts(filtered).map((j) => ({
+  const scored = collapseReposts(filtered, s).map((j) => ({
     ...j,
     score: scoreJob(j, s, kindOf, now),
   }));
