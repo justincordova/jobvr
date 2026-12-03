@@ -70,7 +70,6 @@ describe("keyword rule", () => {
       "Security & Infrastructure Engineer",
       "Machine Learning Engineer, Transaction Risk",
       "Software Engineer 1/2",
-      "Engineer 2, New Grad",
       "New Grad Engineer",
       "Machine Learning Compiler Engineer",
       "AI Forward Deployed Engineer",
@@ -90,6 +89,9 @@ describe("keyword rule", () => {
       "Renewals Associate",
       "Senior Software Engineer",
       "Sr. Software Engineer, New Grad",
+      // Level II is level II, new grad or not: only level I (or a range from it)
+      "Engineer 2, New Grad",
+      "Engineer II, Software - Perception - New Grad",
       "Software Engineering Intern",
       "Software Engineer II",
       "Software Engineer 3",
@@ -202,7 +204,7 @@ describe("keyword rule", () => {
   it("SimplifyJobs: trusted categories pass, others need a role keyword", () => {
     const sj = (t: string, category: string, settings: Settings = S) =>
       passesKeywordRule(t, "aggregator", settings, category);
-    expect(sj("Engineer 2 New Grad - Multiple Teams", "Software")).toBe(true);
+    expect(sj("Engineer 2 New Grad - Multiple Teams", "Software")).toBe(false);
     expect(sj("Entry Level Engineer - Multiple Teams", "Software")).toBe(true);
     expect(sj("Application Development Analyst New Grad", "Software")).toBe(true);
     // Trusted category still needs an engineering-sounding title

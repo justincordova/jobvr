@@ -162,8 +162,8 @@ export const isEntryLevelTitle = (title: string, settings: Pick<Settings, "level
 
 /**
  * A numbered level of 2 or more ("II", "3", "L2", "IC3"), unless the title is
- * a range from entry ("Engineer 1/2", "I/II") or plainly for new grads
- * ("Engineer 2, New Grad"). "Associate" or "University" alone don't outrank it.
+ * a range from entry ("Engineer 1/2", "I/II"). "New Grad" doesn't outrank it
+ * ("Engineer II, New Grad" is level II), nor do "Associate" or "University".
  */
 const isExperiencedLevel = (title: string) => {
   const tokens = levelTokens(title);
@@ -173,7 +173,7 @@ const isExperiencedLevel = (title: string) => {
   );
   if (at < 0) return false;
   const range = at > 0 && isEntryNumber(tokens, at - 1);
-  return !range && !matchesAnyKeyword(tokens, NEW_GRAD_WORDS);
+  return !range;
 };
 
 /**
