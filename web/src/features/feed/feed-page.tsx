@@ -48,6 +48,7 @@ import {
   releaseCapture,
   sessionNewCount,
   sessionNewJobs,
+  startNewVisitIfAway,
 } from './visit-session'
 
 const EMPTY_COPY: Record<
@@ -235,15 +236,31 @@ function JobsPage({ search }: { search: FeedSearch }) {
     [qc],
   )
 
-  const plainFeed = countsAsVisit(search)
+  // Back after a long time in the background: a new visit, captured from the refetch
+  const [visit, setVisit] = useState(0)
   useEffect(() => {
-    // The service worker's saved copy would lock in a stale "new since last visit"
-    if (!plainFeed || !online || !jobs.data || jobs.isPlaceholderData) return
+    const onReturn = () => {
+      if (!startNewVisitIfAway()) return
+      qc.setQueryData<JobList>(BANNER_KEY, (d) => d && { ...d, jobs: [] })
+      setBannerOpen(true)
+      setVisit((n) => n + 1)
+      void qc.invalidateQueries({ queryKey: queryKeys.allJobs })
+    }
+    document.addEventListener('visibilitychange', onReturn)
+    return () => document.removeEventListener('visibilitychange', onReturn)
+  }, [qc])
+
+  const plainFeed = countsAsVisit(search)
+  const fetching = jobs.isFetching
+  useEffect(() => {
+    // The service worker's saved copy would lock in a stale "new since last visit", and
+    // so would the list from before a refetch that's under way
+    if (!plainFeed || !online || !jobs.data || jobs.isPlaceholderData || fetching) return
     if (captureFirstResponse(jobs.data)) {
       qc.setQueryData(BANNER_KEY, { ...jobs.data, jobs: jobs.data.newJobs })
       recordVisit()
     }
-  }, [plainFeed, online, jobs.data, jobs.isPlaceholderData, recordVisit, qc])
+  }, [plainFeed, online, jobs.data, jobs.isPlaceholderData, fetching, visit, recordVisit, qc])
 
   // The row handlers are stable, so the memoized rows re-render only when their own props change
   const sources = settings.data?.sources
@@ -309,6 +326,18 @@ function JobsPage({ search }: { search: FeedSearch }) {
                   refreshing ? 'opacity-100' : 'opacity-0',
                 )}
               />
+              {/* The list on screen is the last one loaded: say so, rather than look current */}
+              <span role="status">
+                {jobs.isError && !refreshing && (
+                  <button
+                    type="button"
+                    onClick={() => jobs.refetch()}
+                    className="rounded px-1 text-stop underline-offset-2 hover:underline"
+                  >
+                    Couldn’t refresh · Retry
+                  </button>
+                )}
+              </span>
             </span>
           )
         }

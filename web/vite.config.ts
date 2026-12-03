@@ -65,8 +65,10 @@ export default defineConfig({
             urlPattern: ({ url, request }) =>
               request.method === 'GET' &&
               /^\/api\/(jobs|settings|companies)(\/|$)/.test(url.pathname) &&
-              // Job details have their own cache, so opening many can't push the feed out
-              !url.pathname.endsWith('/details'),
+              // Job details have their own cache, so opening many can't push the feed out;
+              // searches aren't kept (each keystroke is its own URL) for the same reason
+              !url.pathname.endsWith('/details') &&
+              !url.searchParams.get('q'),
             handler: 'NetworkFirst',
             options: {
               cacheName: 'jobvr-api',

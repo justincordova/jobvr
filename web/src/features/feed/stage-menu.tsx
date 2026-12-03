@@ -1,8 +1,8 @@
-import { ChevronDown } from 'lucide-react'
+import { Check, ChevronDown } from 'lucide-react'
 import {
   DropdownMenu,
-  DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
@@ -20,17 +20,16 @@ const TONE: Record<(typeof STAGES)[number]['tone'], string> = {
 /** An applied job's stage, as a badge that opens the choices. */
 export function StageMenu({
   stage,
-  disabled,
   onChange,
 }: {
   stage: Job['stage']
-  disabled?: boolean
   onChange: (stage: Job['stage']) => void
 }) {
   const current = stageInfo(stage)
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild disabled={disabled}>
+      {/* Never disabled: focus comes back here after a pick, and picks are queued in order */}
+      <DropdownMenuTrigger asChild>
         <button
           type="button"
           aria-label={`Application status: ${current.label}`}
@@ -45,15 +44,20 @@ export function StageMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="min-w-44">
         <DropdownMenuLabel>How it went</DropdownMenuLabel>
-        {STAGES.map((s) => (
-          <DropdownMenuCheckboxItem
-            key={s.label}
-            checked={s.value === (stage ?? null)}
-            onCheckedChange={() => s.value !== (stage ?? null) && onChange(s.value)}
-          >
-            {s.label}
-          </DropdownMenuCheckboxItem>
-        ))}
+        {STAGES.map((s) => {
+          // One choice: picking it closes the menu
+          const chosen = s.value === (stage ?? null)
+          return (
+            <DropdownMenuItem
+              key={s.label}
+              role="menuitemradio"
+              aria-checked={chosen}
+              onSelect={() => !chosen && onChange(s.value)}
+            >
+              <Check className={cn(chosen ? 'opacity-100' : 'opacity-0')} /> {s.label}
+            </DropdownMenuItem>
+          )
+        })}
       </DropdownMenuContent>
     </DropdownMenu>
   )

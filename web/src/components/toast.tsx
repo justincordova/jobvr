@@ -88,13 +88,18 @@ export const toast = Object.assign(show, {
   isOpen: (key: string) => items.some((t) => t.open && t.key === key),
 })
 
-// Leaving the page shouldn't drop a deferred delete on the floor
-window.addEventListener('pagehide', () => {
+// Leaving the page shouldn't drop a deferred delete on the floor. Nor should going to the
+// background: timers freeze there, and a phone may kill the app without a pagehide
+const flushPending = () => {
   const ran = [...pending.keys()]
   for (const run of pending.values()) run()
   pending.clear()
   // Done already, so a page restored from the back/forward cache shouldn't offer Undo
   for (const id of ran) close(id, false)
+}
+window.addEventListener('pagehide', flushPending)
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') flushPending()
 })
 
 const subscribe = (l: () => void) => {

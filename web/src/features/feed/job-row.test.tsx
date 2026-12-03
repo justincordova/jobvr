@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { Job } from '@/lib/types'
@@ -183,8 +183,28 @@ describe('JobRow', () => {
       </ul>,
     )
     await user.click(screen.getByRole('button', { name: 'Application status: Waiting' }))
-    await user.click(await screen.findByRole('menuitemcheckbox', { name: 'Interviewing' }))
+    await user.click(await screen.findByRole('menuitemradio', { name: 'Interviewing' }))
     expect(onStage).toHaveBeenCalledWith(expect.objectContaining({ id: 'gh:1' }), 'interviewing')
+    // One choice: the menu closes
+    await waitFor(() =>
+      expect(screen.queryByRole('menuitemradio', { name: 'Interviewing' })).not.toBeInTheDocument(),
+    )
+  })
+
+  it('keeps a busy row’s buttons focusable but inert', async () => {
+    const user = userEvent.setup()
+    const onState = vi.fn()
+    render(
+      <ul>
+        <JobRow job={job()} highlighted={false} sourceLabel={(id) => id} onState={onState} busy />
+      </ul>,
+    )
+    const save = screen.getByRole('button', { name: /^Save:/ })
+    save.focus()
+    await user.keyboard('{Enter}')
+    expect(onState).not.toHaveBeenCalled()
+    expect(save).toHaveFocus()
+    expect(save).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('flags an application still waiting after three weeks, not one with an answer', () => {

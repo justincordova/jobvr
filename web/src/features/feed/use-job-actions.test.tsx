@@ -11,7 +11,19 @@ const APPLIED_AT = '2026-11-02T15:00:00.000Z'
 const KEY = queryKeys.jobs({ view: 'applied' })
 
 const list = (job: Partial<Job>) =>
-  ({ jobs: [{ id: 'gh:1', state: 'applied', appliedAt: APPLIED_AT, ...job }], total: 1 }) as JobList
+  ({
+    jobs: [
+      {
+        id: 'gh:1',
+        title: 'SWE',
+        companyName: 'Acme',
+        state: 'applied',
+        appliedAt: APPLIED_AT,
+        ...job,
+      },
+    ],
+    total: 1,
+  }) as JobList
 
 const cachedJob = (qc: QueryClient) => qc.getQueryData<JobList>(KEY)?.jobs[0]
 const appliedAt = (qc: QueryClient) => cachedJob(qc)?.appliedAt
@@ -64,6 +76,35 @@ describe('useJobActions', () => {
     act(() => void toast.undoLatest(JOB_UNDO_SCOPE))
     await waitFor(() => expect(cachedJob(qc)?.state).toBe('applied'))
     expect(appliedAt(qc)).toBe(APPLIED_AT)
+  })
+
+  it('keeps each quick Hide undoable', async () => {
+    const { qc, result } = setup({
+      state: 'new',
+      appliedAt: null,
+      title: 'SWE',
+      companyName: 'Acme',
+    })
+    qc.setQueryData(KEY, {
+      jobs: [
+        { id: 'gh:1', state: 'new', appliedAt: null, title: 'SWE', companyName: 'Acme' },
+        { id: 'gh:2', state: 'new', appliedAt: null, title: 'SWE', companyName: 'Beta' },
+      ],
+      total: 2,
+    } as JobList)
+    const state = (id: string) =>
+      qc.getQueryData<JobList>(KEY)?.jobs.find((j) => j.id === id)?.state
+
+    act(() => result.current.setState.mutate({ id: 'gh:1', state: 'hidden' }))
+    await waitFor(() => expect(result.current.setState.isSuccess).toBe(true))
+    act(() => result.current.setState.mutate({ id: 'gh:2', state: 'hidden' }))
+    await waitFor(() => expect(result.current.setState.variables?.id).toBe('gh:2'))
+    await waitFor(() => expect(result.current.setState.isSuccess).toBe(true))
+
+    // Two toasts, not one: the first Hide's Undo is still there
+    act(() => void toast.undoLatest(JOB_UNDO_SCOPE))
+    act(() => void toast.undoLatest(JOB_UNDO_SCOPE))
+    await waitFor(() => expect([state('gh:1'), state('gh:2')]).toEqual(['new', 'new']))
   })
 
   it('rolls a refused state change back', async () => {

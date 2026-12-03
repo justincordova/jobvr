@@ -11,11 +11,18 @@ export const JOB_STATE_KEY = ['job-state'] as const
 /** The toasts the feed's "u" may undo. */
 export const JOB_UNDO_SCOPE = 'jobs'
 
-const message = (from: JobState, to: JobState) => {
+const verb = (from: JobState, to: JobState) => {
   if (to === 'applied') return 'Marked applied'
   if (to === 'saved') return 'Saved for later'
   if (to === 'hidden') return 'Hidden from your feed'
   return from === 'saved' ? 'Removed from saved' : 'Back in your feed'
+}
+
+/** Names the job: identical toasts replace each other, so two quick Hides would lose the first Undo. */
+const message = (from: JobState, to: JobState, job?: Pick<Job, 'title' | 'companyName'>) => {
+  if (!job) return verb(from, to)
+  const title = job.title.length > 40 ? `${job.title.slice(0, 38).trimEnd()}…` : job.title
+  return `${verb(from, to)}: ${title} at ${job.companyName}`
 }
 
 /** Save / hide / applied and their reversals, all optimistic with Undo. */
@@ -61,6 +68,7 @@ export function useJobActions() {
         }
       }
       const prev = before.get(id)?.state ?? 'new'
+      const job = cached.find((j) => j.id === id)
       await withViewTransition(() =>
         qc.setQueriesData<JobList>({ queryKey: queryKeys.allJobs }, (list) =>
           list
@@ -84,7 +92,7 @@ export function useJobActions() {
             : list,
         ),
       )
-      return { before, prev }
+      return { before, prev, job }
     },
     onError: (err, { state }, ctx) => {
       const before = ctx?.before
@@ -107,7 +115,7 @@ export function useJobActions() {
     onSuccess: (_d, { id, state, also, silent }, ctx) => {
       if (silent || !ctx) return
       const prev = ctx.prev
-      toast.undoable(message(prev, state), {
+      toast.undoable(message(prev, state, ctx.job), {
         undo: () => setState.mutate({ id, state: prev, also, silent: true, restore: ctx.before }),
         scope: JOB_UNDO_SCOPE,
       })

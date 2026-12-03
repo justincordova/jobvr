@@ -40,6 +40,27 @@ export const sessionNewCount = () => session.count
 /** The new jobs themselves (newest first), whatever the list's filters. */
 export const sessionNewJobs = (): readonly Job[] => session.jobs
 
+/**
+ * An installed app can sit in memory for days: back after this long away, it's a new
+ * visit (fresh "new since last visit", banner back), as a cold start would be.
+ */
+const NEW_VISIT_AFTER_MS = 30 * 60_000
+let hiddenAt: number | null = null
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') hiddenAt ??= Date.now()
+})
+
+/** True once on coming back after a long absence; the capture then starts over. */
+export function startNewVisitIfAway(): boolean {
+  if (document.visibilityState !== 'visible' || hiddenAt === null) return false
+  const away = Date.now() - hiddenAt
+  hiddenAt = null
+  if (away < NEW_VISIT_AFTER_MS) return false
+  releaseCapture()
+  session.dismissed = false
+  return true
+}
+
 /** The banner stays closed for the rest of this visit, across pages. */
 export const bannerDismissed = () => session.dismissed
 export const dismissBanner = () => {

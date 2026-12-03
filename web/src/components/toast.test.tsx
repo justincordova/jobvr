@@ -17,6 +17,19 @@ describe('toast.undoLatest', () => {
   })
 })
 
+describe('deferred work', () => {
+  it('runs when the app goes to the background, where its timer would freeze', () => {
+    const commit = vi.fn()
+    toast.undoable('Removed Acme', { undo: vi.fn(), commit, scope: 'companies' })
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+    document.dispatchEvent(new Event('visibilitychange'))
+    visibility.mockRestore()
+    expect(commit).toHaveBeenCalledOnce()
+    // Done, so it can't be undone
+    expect(toast.undoLatest('companies')).toBe(false)
+  })
+})
+
 describe('toast.dismiss', () => {
   it('closes only the toasts with its key, without their deferred work', () => {
     const commit = vi.fn()

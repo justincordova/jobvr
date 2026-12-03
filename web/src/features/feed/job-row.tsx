@@ -44,7 +44,9 @@ function IconAction({
   label,
   job,
   className,
-  ...props
+  onClick,
+  disabled,
+  children,
 }: {
   label: string
   job: Job
@@ -53,15 +55,19 @@ function IconAction({
   disabled: boolean
   children: ReactNode
 }) {
+  // aria-disabled, not disabled: a disabled button drops keyboard focus to <body> mid-request
   return (
     <Button
       size="icon"
       variant="ghost"
       aria-label={`${label}: ${job.title} at ${job.companyName}`}
+      aria-disabled={disabled || undefined}
       title={label}
-      className={className}
-      {...props}
-    />
+      className={cn(className, 'aria-disabled:cursor-default aria-disabled:opacity-50')}
+      onClick={() => !disabled && onClick()}
+    >
+      {children}
+    </Button>
   )
 }
 
@@ -345,13 +351,7 @@ export const JobRow = memo(function JobRow({
               >
                 Applied{job.appliedAt && ` ${relative(job.appliedAt)}`}
               </span>
-              {onStage && (
-                <StageMenu
-                  stage={job.stage}
-                  disabled={busy}
-                  onChange={(stage) => onStage(job, stage)}
-                />
-              )}
+              {onStage && <StageMenu stage={job.stage} onChange={(stage) => onStage(job, stage)} />}
               {isQuiet(job) && (
                 <span
                   className="font-mono text-[0.68rem] text-faint"
