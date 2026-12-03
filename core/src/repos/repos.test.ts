@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Database } from "../db/client";
 import { companies, jobSources, jobs, sourceState, suggestions } from "../db/schema";
@@ -206,6 +206,50 @@ describe("companies repo", () => {
     expect(Object.fromEntries(closed.map((j) => [j.id, j.closedAt !== null]))).toEqual({
       "lv:board-only": true,
       "lv:also-listed": false,
+    });
+  });
+
+  it("closes a deleted company's board jobs, which no poll would check again", async () => {
+    const { db } = database;
+    const at = new Date("2026-11-20T12:00:00Z");
+    const c = await createCompany(db, { ...base, ats: "lever", name: "Leavers", slug: "leavers" });
+    const job = (id: string) => ({
+      id,
+      companyId: c.id,
+      companyName: "Leavers",
+      title: "Software Engineer",
+      url: `https://jobs.lever.co/leavers/${id}`,
+      primarySource: "lever",
+      firstSeenAt: at,
+      effectiveAt: at,
+    });
+    const row = (jobId: string, source: string) => ({
+      source,
+      sourceJobId: `${source}-${jobId}`,
+      jobId,
+      url: `https://x.test/${jobId}`,
+      title: "Software Engineer",
+      postedAt: at,
+      postedAtPrecision: "instant",
+    });
+    await db.insert(jobs).values([job("lv:gone-1"), job("lv:listed-1")]);
+    await db
+      .insert(jobSources)
+      .values([
+        row("lv:gone-1", "lever"),
+        row("lv:listed-1", "lever"),
+        row("lv:listed-1", "simplify"),
+      ]);
+    await deleteCompany(db, c.id);
+    const left = await db
+      .select({ id: jobs.id, companyId: jobs.companyId, closedAt: jobs.closedAt })
+      .from(jobs)
+      .where(inArray(jobs.id, ["lv:gone-1", "lv:listed-1"]));
+    // Kept, unlisted; open only while a list still has it
+    expect(left.every((j) => j.companyId === null)).toBe(true);
+    expect(Object.fromEntries(left.map((j) => [j.id, j.closedAt !== null]))).toEqual({
+      "lv:gone-1": true,
+      "lv:listed-1": false,
     });
   });
 

@@ -306,17 +306,7 @@ export const updateCompany = async (
       // The old board's jobs are in no poll's closure scan anymore: close them now
       // (a job some list still has stays open)
       const boardGone = next.ats !== current.ats || (current.track && !next.track);
-      if (boardGone && current.ats !== OTHER_ATS_ID) {
-        await tx.execute(sql`
-          UPDATE job_sources s SET removed_at = now()
-          FROM jobs j
-          WHERE s.job_id = j.id AND j.company_id = ${id}
-            AND s.source = ${current.ats} AND s.removed_at IS NULL`);
-        await tx.execute(sql`
-          UPDATE jobs j SET closed_at = now()
-          WHERE j.company_id = ${id} AND j.closed_at IS NULL
-            AND NOT EXISTS (SELECT 1 FROM job_sources s WHERE s.job_id = j.id AND s.removed_at IS NULL)`);
-      }
+      if (boardGone) await closeBoardJobs(tx, current);
 
       const key = companyStateKey(id);
       if (next.ats !== current.ats || next.slug !== current.slug) {
@@ -333,6 +323,24 @@ export const updateCompany = async (
     if (isUniqueViolation(err)) throw conflict();
     throw err;
   }
+};
+
+/**
+ * A company's board jobs leave every poll's closure scan once its board does (moved,
+ * untracked, deleted): their board rows are marked gone now, and a job no list still
+ * has closes.
+ */
+const closeBoardJobs = async (tx: DbOrTx, c: Pick<CompanyRow, "id" | "ats">) => {
+  if (c.ats === OTHER_ATS_ID) return;
+  await tx.execute(sql`
+    UPDATE job_sources s SET removed_at = now()
+    FROM jobs j
+    WHERE s.job_id = j.id AND j.company_id = ${c.id}
+      AND s.source = ${c.ats} AND s.removed_at IS NULL`);
+  await tx.execute(sql`
+    UPDATE jobs j SET closed_at = now()
+    WHERE j.company_id = ${c.id} AND j.closed_at IS NULL
+      AND NOT EXISTS (SELECT 1 FROM job_sources s WHERE s.job_id = j.id AND s.removed_at IS NULL)`);
 };
 
 /**
@@ -434,6 +442,8 @@ export const deleteCompany = async (db: DbOrTx, id: string): Promise<void> => {
       UPDATE suggestions SET state = 'dismissed'
       FROM companies c
       WHERE c.id = ${id} AND suggestions.state <> 'dismissed' AND ${suggestionIsCompany}`);
+    // Its jobs stay (unlisted); with no company, their board rows would stay live forever
+    await closeBoardJobs(tx, company);
     await tx.delete(companies).where(eq(companies.id, id));
   });
 };

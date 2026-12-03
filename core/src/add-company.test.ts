@@ -5,6 +5,7 @@ import type { Database } from "./db/client";
 import { companies, jobSources, jobs, settings, sourceState } from "./db/schema";
 import { ConflictError, InvalidError } from "./errors";
 import {
+  boardFitsCompany,
   HEAL_GIVE_UP_MS,
   HEAL_RETRY_MS,
   runFindListBoards,
@@ -254,6 +255,16 @@ describe("runHealCompanies", () => {
     expect(
       await runHealCompanies({ database, registry, http, now: () => NOW, signal: stop.signal }),
     ).toEqual({ moved: [], gaveUp: [] });
+  });
+});
+
+describe("boardFitsCompany", () => {
+  const named = (normalizedName: string) => ({ normalizedName, aliases: [] });
+  it("reads a name's and as the & that slugs drop, but not down to a scrap", () => {
+    expect(boardFitsCompany("att", named("at and t"))).toBe(true);
+    expect(boardFitsCompany("spglobal", named("s and p global"))).toBe(true);
+    expect(boardFitsCompany("acme-co", named("and co"))).toBe(false);
+    expect(boardFitsCompany("scale", named("scale ai"))).toBe(false);
   });
 });
 

@@ -2,7 +2,7 @@ import { and, eq, ne } from "drizzle-orm";
 import { DAY_MS } from "./constants";
 import type { Database } from "./db/client";
 import { type CompanyRow, companies, jobSources, jobs } from "./db/schema";
-import { ConflictError } from "./errors";
+import { ConflictError, NotFoundError } from "./errors";
 import { findBoardByName } from "./find-board";
 import type { HttpClient } from "./http";
 import { type Logger, silentLogger } from "./logger";
@@ -30,8 +30,15 @@ export const boardFitsCompany = (
   company: Pick<CompanyRow, "normalizedName" | "aliases">,
 ): boolean => {
   const board = compactName(slug);
+  // "&" reads as "and" in names ("at and t"), but slugs drop it ("att", "at-t")
   return [company.normalizedName, ...company.aliases]
     .map(compactName)
+    .concat(
+      [company.normalizedName, ...company.aliases]
+        .filter((name) => /\band\b/.test(name))
+        .map((name) => compactName(name.replace(/\band\b/g, " ")))
+        .filter((name) => name.length >= 3),
+    )
     .some((name) => name.length > 0 && board.includes(name));
 };
 
@@ -137,6 +144,8 @@ export const runHealCompanies = async (
         );
         continue;
       } catch (err) {
+        // Removed while it was searched: nothing left to fix
+        if (err instanceof NotFoundError) continue;
         // That board already belongs to another company
         if (!(err instanceof ConflictError)) throw err;
         log.debug(
@@ -151,8 +160,13 @@ export const runHealCompanies = async (
       now.getTime() - brokenSince.getTime() >= HEAL_GIVE_UP_MS &&
       (await boardIsGone(c, { registry, http, signal }))
     ) {
-      await updateCompany(db, c.id, { status: "manual_only", track: false });
       attempts.delete(c.id);
+      try {
+        await updateCompany(db, c.id, { status: "manual_only", track: false });
+      } catch (err) {
+        if (err instanceof NotFoundError) continue;
+        throw err;
+      }
       gaveUp.push(c.name);
       log.info(
         { company: c.name },
@@ -235,8 +249,8 @@ export const runFindListBoards = async (options: HealOptions): Promise<{ moved: 
         `found ${name}'s board from its list jobs: ${adapter.label} ${best.slug} (${probe.jobCount} jobs)`,
       );
     } catch (err) {
-      // That board already belongs to another company
-      if (!(err instanceof ConflictError)) throw err;
+      // That board already belongs to another company, or the company was removed meanwhile
+      if (!(err instanceof ConflictError || err instanceof NotFoundError)) throw err;
     }
   }
   return { moved };
