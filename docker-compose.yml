@@ -27,10 +27,17 @@ services:
 
   app:
     build: .
-    env_file:
-      - path: .env
-        required: true
+    # Only what the app reads: not all of .env, which holds TS_AUTHKEY and the backup paths
     environment:
+      APP_NAME: ${APP_NAME:-jobvr}
+      NTFY_URL: ${NTFY_URL:-}
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:5173}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-5-mini}
+      ALLOWED_TAILNET_USERS: ${ALLOWED_TAILNET_USERS:-}
+      RATE_LIMIT_MAX: ${RATE_LIMIT_MAX:-100}
+      RATE_LIMIT_WINDOW: ${RATE_LIMIT_WINDOW:-60000}
+      REQUEST_TIMEOUT_MS: ${REQUEST_TIMEOUT_MS:-30000}
       NODE_ENV: production
       HOST: 0.0.0.0
       PORT: 3000
