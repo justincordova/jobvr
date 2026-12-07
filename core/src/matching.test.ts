@@ -136,6 +136,7 @@ describe("keyword rule", () => {
       "Campus Recruiter, Machine Learning and Quantitative Research",
       "Software Engineer (Part-Time)",
       "Temporary Manager - Python Developer - Risk Technology & AI",
+      "Android Police - News Editor",
       // From the wider board scan (Nov 2026)
       "Developer Engagement Team  (Contract)",
       "Software Engineer - Contractor",

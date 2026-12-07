@@ -219,6 +219,10 @@ export const DEFAULT_SETTINGS: Settings = {
     "designer",
     "educator",
     "writer",
+    // Media jobs at sites named for a platform ("Android Police - News Editor")
+    "news editor",
+    "editorial",
+    "journalist",
     "executive assistant",
     "technical support",
     "freelance",
