@@ -162,16 +162,21 @@ function useCompanyMutations() {
 /** One field: a careers link or a name. jobvr finds the board and rates the tier. */
 function AddDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const toast = useToast()
+  const qc = useQueryClient()
   const { invalidate } = useCompanyMutations()
   const [error, setError] = useState<string | null>(null)
   const add = useMutation({
     mutationFn: (query: string) => unwrap(api.api.companies.add.$post({ json: { query } })),
     onSuccess: (c) => {
+      // The server hands back the existing company when it's one already listed (another name)
+      const existing = qc.getQueryData<Company[]>(queryKeys.companies)?.some((x) => x.id === c.id)
       invalidate()
       toast(
-        c.ats === 'other'
-          ? `${c.name} added: no job board found, so its jobs come from the job lists`
-          : `${c.name} added`,
+        existing
+          ? `Already listed as ${c.name}`
+          : c.ats === 'other'
+            ? `${c.name} added: no job board found, so its jobs come from the job lists`
+            : `${c.name} added`,
       )
       setError(null)
       onOpenChange(false)
