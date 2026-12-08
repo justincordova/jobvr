@@ -100,7 +100,7 @@ describe("selectPushable", () => {
     await addJob("corp", { companyId: corp.id });
     await addJob("s-tier", { companyId: s.id });
     await addJob("baseline", { baseline: true });
-    await addJob("notified", { notifiedAt: ago(0.5) });
+    await addJob("notified", { notifiedAt: ago(0.5), title: "Frontend Engineer, New Grad" });
     // Its own role: a hidden copy of "ok" would keep "ok" from pushing too
     await addJob("hidden", { state: "hidden", title: "Backend Engineer, New Grad" });
     await addJob("saved", { state: "saved" });
@@ -163,6 +163,22 @@ describe("selectPushable", () => {
     await asList("search-nyc");
     const ids = (await selectPushable(database, registry, DEFAULT_SETTINGS, NOW)).map((j) => j.id);
     expect(ids.sort()).toEqual(["board-us-wide", "search-nyc"]);
+  });
+
+  it("doesn't push a role again when a list posts it under a new id", async () => {
+    // Pushed, then closed: the list's new copy of it isn't news
+    await addJob("first-copy", { notifiedAt: ago(48), closedAt: ago(2) });
+    await addJob("second-copy");
+    await addJob("other-role", { title: "Backend Engineer, New Grad" });
+    // Pushed long ago: a posting again much later counts as new
+    await addJob("long-ago", {
+      title: "Platform Engineer, New Grad",
+      notifiedAt: ago(24 * 90),
+      closedAt: ago(24 * 80),
+    });
+    await addJob("reopened", { title: "Platform Engineer, New Grad" });
+    const ids = (await selectPushable(database, registry, DEFAULT_SETTINGS, NOW)).map((j) => j.id);
+    expect(ids.sort()).toEqual(["other-role", "reopened"]);
   });
 });
 
@@ -261,7 +277,7 @@ describe("runNotify", () => {
     expect(rows.every((j) => j.notifiedAt?.getTime() === NOW.getTime())).toBe(true);
     expect((await getSettingsState(database.db)).lastPushAt).toEqual(NOW);
 
-    await addJob("c", { firstSeenAt: NOW, effectiveAt: NOW });
+    await addJob("c", { title: "Frontend Engineer, New Grad", firstSeenAt: NOW, effectiveAt: NOW });
     const later = new Date(NOW.getTime() + 15 * 60_000);
     expect(await runNotify({ database, registry, notifier, now: () => later })).toEqual({
       sent: false,
@@ -272,7 +288,7 @@ describe("runNotify", () => {
     expect(third.sent).toBe(true);
     expect(sent[1]).toEqual({
       title: "New job: Acme",
-      body: "Software Engineer, New Grad · NYC",
+      body: "Frontend Engineer, New Grad · NYC",
       actions: [{ label: "Open posting", url: "https://x.test/c" }],
     });
   });

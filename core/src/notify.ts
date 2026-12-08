@@ -1,5 +1,5 @@
 import { and, eq, gte, inArray, isNull, lt } from "drizzle-orm";
-import { CLEANUP_INTERVAL_MS, NOTIFY_LOCK_KEY, POLL_LOCK_KEY } from "./constants";
+import { CLEANUP_INTERVAL_MS, DAY_MS, NOTIFY_LOCK_KEY, POLL_LOCK_KEY } from "./constants";
 import type { Database } from "./db/client";
 import { jobs } from "./db/schema";
 import { HttpError } from "./http";
@@ -9,11 +9,13 @@ import { matchedLocationLabels } from "./matching";
 import { byRank } from "./rank";
 import {
   collapseReposts,
+  HANDLED_ROLE_DAYS,
   isFreshMatch,
   type JobRecord,
   kindLookup,
   loadHandledRoles,
   loadJobViews,
+  repostKey,
   scoreJob,
 } from "./repos/jobs";
 import { getSettingsState, setSettingsTimestamp } from "./repos/settings";
@@ -104,7 +106,19 @@ export const selectPushable = async (
   );
   const kindOf = kindLookup(registry);
   const handled = await loadHandledRoles(database.db, settings, kindOf, now);
-  return candidates.filter((j) => isFreshMatch(j, settings, kindOf, now) && !handled(j));
+  // A list posting a pushed role again under a new id (Jobright listed Jane Street's
+  // role 5 times in 4 days) isn't news, even after the first copy closed
+  const pushed = await loadJobViews(
+    database.db,
+    gte(jobs.notifiedAt, new Date(now.getTime() - HANDLED_ROLE_DAYS * DAY_MS)),
+  );
+  const pushedRoles = new Set(pushed.map((j) => repostKey(j, settings)));
+  return candidates.filter(
+    (j) =>
+      isFreshMatch(j, settings, kindOf, now) &&
+      !handled(j) &&
+      !pushedRoles.has(repostKey(j, settings)),
+  );
 };
 
 export const pushBody = (count: number) => `${count} new job${count === 1 ? "" : "s"}`;
