@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { Job } from '@/lib/types'
@@ -19,7 +19,6 @@ const job = (extra: Partial<Job> = {}): Job => ({
   salaryMaxUsd: 150000,
   state: 'new',
   appliedAt: null,
-  stage: null,
   baseline: false,
   closedAt: null,
   isNew: false,
@@ -167,30 +166,6 @@ describe('JobRow', () => {
     expect(onState).toHaveBeenCalledWith(expect.objectContaining({ id: 'gh:1' }), 'new')
   })
 
-  it('sets an applied job’s stage from its badge', async () => {
-    const user = userEvent.setup()
-    const onStage = vi.fn()
-    render(
-      <ul>
-        <JobRow
-          job={job({ state: 'applied', appliedAt: new Date().toISOString(), stage: null })}
-          highlighted={false}
-          sourceLabel={(id) => id}
-          onState={vi.fn()}
-          onStage={onStage}
-          busy={false}
-        />
-      </ul>,
-    )
-    await user.click(screen.getByRole('button', { name: 'Application status: Waiting' }))
-    await user.click(await screen.findByRole('menuitemradio', { name: 'Interviewing' }))
-    expect(onStage).toHaveBeenCalledWith(expect.objectContaining({ id: 'gh:1' }), 'interviewing')
-    // One choice: the menu closes
-    await waitFor(() =>
-      expect(screen.queryByRole('menuitemradio', { name: 'Interviewing' })).not.toBeInTheDocument(),
-    )
-  })
-
   it('keeps a busy row’s buttons focusable but inert', async () => {
     const user = userEvent.setup()
     const onState = vi.fn()
@@ -205,15 +180,6 @@ describe('JobRow', () => {
     expect(onState).not.toHaveBeenCalled()
     expect(save).toHaveFocus()
     expect(save).toHaveAttribute('aria-disabled', 'true')
-  })
-
-  it('flags an application still waiting after three weeks, not one with an answer', () => {
-    const old = new Date(Date.now() - 22 * 86_400_000).toISOString()
-    const { unmount } = renderRow(job({ state: 'applied', appliedAt: old, stage: null }))
-    expect(screen.getByText('No reply in 3+ weeks')).toBeInTheDocument()
-    unmount()
-    renderRow(job({ state: 'applied', appliedAt: old, stage: 'rejected' }))
-    expect(screen.queryByText('No reply in 3+ weeks')).not.toBeInTheDocument()
   })
 
   it('names each action with its job, keeping the tooltip short', () => {

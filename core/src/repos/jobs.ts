@@ -1,8 +1,8 @@
 import { and, asc, desc, eq, gt, gte, inArray, isNull, or, type SQL, sql } from "drizzle-orm";
-import type { ApplicationStage, JobState, TierFilter } from "../constants";
+import type { JobState, TierFilter } from "../constants";
 import type { DbOrTx } from "../db/client";
 import { companies, type JobRow, jobSources, jobs } from "../db/schema";
-import { InvalidError, NotFoundError } from "../errors";
+import { NotFoundError } from "../errors";
 import { type KeyLine, keyLines } from "../key-lines";
 import {
   isEntryLevelTitle,
@@ -72,7 +72,6 @@ export interface JobRecord {
   salaryMaxUsd: number | null;
   state: JobState;
   appliedAt: Date | null;
-  stage: ApplicationStage | null;
   baseline: boolean;
   closedAt: Date | null;
   notifiedAt: Date | null;
@@ -117,7 +116,7 @@ const placeWords = (locations: readonly string[]): string => {
  * Locations; Canada" on Ashby); one matching none goes by its place names.
  * Distinct postings stay separate in the database; the feed shows one row.
  */
-const repostKey = (j: JobRecord, s: Pick<Settings, "locations">) => {
+export const repostKey = (j: JobRecord, s: Pick<Settings, "locations">) => {
   const labels = matchedLocationLabels(j.locations, s);
   return [
     j.companyId ?? normalizeCompanyName(j.companyName),
@@ -327,7 +326,6 @@ const toView = (job: JobRow, tier: TierFilter, sources: JobSourceView[]): JobRec
   salaryMaxUsd: job.salaryMaxUsd,
   state: job.state as JobState,
   appliedAt: job.appliedAt,
-  stage: job.stage as ApplicationStage | null,
   baseline: job.baseline,
   closedAt: job.closedAt,
   notifiedAt: job.notifiedAt,
@@ -532,24 +530,6 @@ export const setJobState = async (
     .where(eq(jobs.id, id))
     .returning({ id: jobs.id });
   if (!row) throw new NotFoundError("Job not found");
-};
-
-/** Records how an application went (null: no answer yet). Only applied jobs have one. */
-export const setJobStage = async (
-  db: DbOrTx,
-  id: string,
-  stage: ApplicationStage | null,
-  now: Date,
-): Promise<void> => {
-  const [row] = await db
-    .update(jobs)
-    .set({ stage, updatedAt: now })
-    .where(and(eq(jobs.id, id), eq(jobs.state, "applied")))
-    .returning({ id: jobs.id });
-  if (row) return;
-  const [exists] = await db.select({ id: jobs.id }).from(jobs).where(eq(jobs.id, id));
-  if (!exists) throw new NotFoundError("Job not found");
-  throw new InvalidError("Only an applied job has a stage");
 };
 
 export interface JobDetails {

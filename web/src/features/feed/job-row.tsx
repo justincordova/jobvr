@@ -17,8 +17,6 @@ import { vtName } from '@/lib/motion'
 import type { Job } from '@/lib/types'
 import { useWide } from '@/lib/use-media'
 import { noteOpened } from './apply-prompt'
-import { StageMenu } from './stage-menu'
-import { isQuiet } from './stages'
 import { FEED_GRID } from './columns'
 
 const REMOTE_US = 'Remote - US'
@@ -35,8 +33,6 @@ interface JobRowProps {
   onFocusRow?: (id: string) => void
   /** Opens the detail panel. */
   onDetails?: (job: Job) => void
-  /** Sets an applied job's stage (interviewing, offer, rejected). */
-  onStage?: (job: Job, stage: Job['stage']) => void
 }
 
 /** An icon-only row action, unboxed like the rest; the label is its tooltip, and with the job its accessible name. */
@@ -109,7 +105,6 @@ export const JobRow = memo(function JobRow({
   selected = false,
   onFocusRow,
   onDetails,
-  onStage,
 }: JobRowProps) {
   const salary = salaryRange(job.salaryMinUsd, job.salaryMaxUsd)
   const sources = [...new Set(job.sources.map((s) => sourceLabel(s.source)))].join(' · ')
@@ -250,8 +245,6 @@ export const JobRow = memo(function JobRow({
         FEED_GRID,
         'group relative scroll-my-24 border-b border-line/70 py-3 pr-1 transition-colors duration-150 hover:bg-panel/60 lg:items-center lg:py-2.5',
         highlighted && 'bg-signal-soft/40 hover:bg-signal-soft/60',
-        // A rejection stays for the record, out of the way
-        job.state === 'applied' && job.stage === 'rejected' && 'opacity-55 hover:opacity-100',
         selected && 'bg-raised/70 hover:bg-raised/70',
       )}
     >
@@ -351,15 +344,6 @@ export const JobRow = memo(function JobRow({
               >
                 Applied{job.appliedAt && ` ${relative(job.appliedAt)}`}
               </span>
-              {onStage && <StageMenu stage={job.stage} onChange={(stage) => onStage(job, stage)} />}
-              {isQuiet(job) && (
-                <span
-                  className="font-mono text-[0.68rem] text-faint"
-                  title="No answer in 3 weeks: follow up, or mark it Rejected to keep your stats honest"
-                >
-                  No reply in 3+ weeks
-                </span>
-              )}
               {!wide && actions}
             </span>
           )}

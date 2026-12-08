@@ -133,19 +133,4 @@ describe('useJobActions', () => {
     await waitFor(() => expect(result.current.setState.isSuccess).toBe(true))
     expect(cachedJob(qc)?.state).toBe('hidden')
   })
-
-  it('keeps a newer stage when an earlier one is refused', async () => {
-    const gate = failFirstRequest()
-    const { qc, result } = setup({ stage: null })
-
-    act(() => {
-      result.current.setStage.mutate({ id: 'gh:1', stage: 'interviewing' })
-      result.current.setStage.mutate({ id: 'gh:1', stage: 'offer' })
-    })
-    await waitFor(() => expect(cachedJob(qc)?.stage).toBe('offer'))
-    await waitFor(() => expect(gate.fail).toBeDefined())
-    act(() => gate.fail?.())
-    await waitFor(() => expect(result.current.setStage.isSuccess).toBe(true))
-    expect(cachedJob(qc)?.stage).toBe('offer')
-  })
 })

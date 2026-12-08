@@ -181,9 +181,8 @@ function JobsPage({ search }: { search: FeedSearch }) {
     onError: releaseCapture,
   })
   const online = useOnline()
-  const { setState, setStage } = useJobActions()
+  const { setState } = useJobActions()
   const { mutate: changeState } = setState
-  const { mutate: changeStage } = setStage
 
   // Back from a posting opened here: offer Mark applied (see apply-prompt.ts). Also
   // once the list loads, for an installed app reloaded while the posting was open
@@ -271,10 +270,6 @@ function JobsPage({ search }: { search: FeedSearch }) {
   const act = useCallback(
     (job: Job, state: Job['state']) => changeState({ id: job.id, state, also: job.duplicateIds }),
     [changeState],
-  )
-  const onStage = useCallback(
-    (job: Job, stage: Job['stage']) => changeStage({ id: job.id, stage }),
-    [changeStage],
   )
   const openDetails = useCallback((job: Job) => setDetailsId(job.id), [])
   // Filter and search tweaks replace the entry; a view switch is a place you can go Back from
@@ -461,15 +456,11 @@ function JobsPage({ search }: { search: FeedSearch }) {
               job={job}
               highlighted={isSessionNew(job.id, job.isNew)}
               sourceLabel={sourceLabel}
-              busy={
-                (setState.isPending && setState.variables?.id === job.id) ||
-                (setStage.isPending && setStage.variables?.id === job.id)
-              }
+              busy={setState.isPending && setState.variables?.id === job.id}
               selected={keys.selected === job.id}
               onFocusRow={keys.focusRow}
               onDetails={openDetails}
               onState={act}
-              onStage={onStage}
             />
           ))}
         </ul>
