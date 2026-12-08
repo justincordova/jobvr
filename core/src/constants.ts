@@ -1,5 +1,5 @@
 /** Bump whenever matching or normalization code changes; forces unconditional refetches. */
-export const FILTER_VERSION = 21;
+export const FILTER_VERSION = 22;
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -78,9 +78,6 @@ export const TIER_FILTERS = [...TIERS, "Unlisted"] as const;
 export const TIER_SOURCES = ["seed", "auto", "manual", "pending"] as const;
 
 export const JOB_STATES = ["new", "saved", "hidden", "applied"] as const;
-/** How an application went; none yet means it's waiting to hear back. */
-export const APPLICATION_STAGES = ["interviewing", "offer", "rejected"] as const;
-export type ApplicationStage = (typeof APPLICATION_STAGES)[number];
 export const COMPANY_STATUSES = ["ok", "needs_review", "manual_only"] as const;
 export const SUGGESTION_STATES = ["open", "dismissed", "added"] as const;
 

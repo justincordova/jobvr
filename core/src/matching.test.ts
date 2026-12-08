@@ -50,6 +50,10 @@ describe("keyword rule", () => {
       "Python Developer",
       "Machine Learning Engineer, New Grad",
       "ML Platform Engineer",
+      // AI/ML is one field, not a choice between two
+      "Software Engineer, AI/ML",
+      "Junior AI/Machine Learning Engineer",
+      "New Grad ML & AI Engineer",
       "Senior/Staff Software Engineer",
       "Senior Software Engineer / Backend",
       "Embedded Software Engineer / Developer",
@@ -223,6 +227,7 @@ describe("keyword rule", () => {
     expect(sj("Solution Engineer", "Software Engineering")).toBe(false);
     expect(ats("Software Solution Engineer")).toBe(false);
     expect(ats("Sales Engineer, New Grad")).toBe(false);
+    expect(ats("Field Engineer (Developer Platform), Commercial")).toBe(false);
     expect(sj("OD Software Sales Representative- Federal Civilian", "Software")).toBe(false);
     expect(ats("Customer Data Engineer - Pre-Sales")).toBe(false);
     expect(ats("Software Engineer, Sales Platform")).toBe(true);
@@ -464,9 +469,11 @@ describe("poll filter and visibility", () => {
         kindOf,
       ),
     ).toBe(true);
-    // A SimplifyJobs row (curated new grad, no description) keeps a merged job visible
+    // A list's copy (no description, years unknown) doesn't outvote the board's
+    // Raydar "Backend Software Engineer": Workable asks 4 years, SpeedyApply has no description
     const sj = { source: "simplify", title: "Software Engineer", category: "Software" };
-    expect(isVisible(job(row("Software Engineer", 5), sj), S, kindOf)).toBe(true);
+    expect(isVisible(job(row("Software Engineer", 5), sj), S, kindOf)).toBe(false);
+    expect(isVisible(job(row("Software Engineer", null), sj), S, kindOf)).toBe(true);
   });
 
   it("the store window follows the setting", () => {

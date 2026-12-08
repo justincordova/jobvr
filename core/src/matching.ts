@@ -63,6 +63,8 @@ const ALWAYS_PRESALES = [
   "sales development",
   "inside sales",
   "account executive",
+  // On site with customers: SpaceX's "Field Engineer (Developer Platform)"
+  "field engineer",
 ];
 /** "Mid" as a level ("Engineer (Mid)", "Mid-Senior"), not "Mid-Market" or "Mid-Atlantic". */
 const MID_NOT_LEVEL = new Set(["market", "size", "sized", "atlantic", "west", "western"]);
@@ -211,6 +213,9 @@ const maskRolePhrases = (
 
 /** Joins between alternatives in a title: "Embedded/Backend", "C++ or Python", "Data & ML". */
 const ALTERNATIVE_JOIN = /\s*(?:\/|&|\bor\b|\band\b)\s*/i;
+/** "AI/ML", "ML & AI", "AI/Machine Learning": the join between them, dropped. */
+const AI_ML_JOIN =
+  /\b(ai|ml|machine learning)\s*(?:\/|&|\band\b)\s*(?=(?:ai|ml|machine learning)\b)/gi;
 
 /** Tokens of the longest keyword at the start or end of `tokens` (0 when none). */
 const keywordAtEdge = (tokens: readonly string[], keywords: readonly string[], end: boolean) => {
@@ -232,7 +237,8 @@ const keywordAtEdge = (tokens: readonly string[], keywords: readonly string[], e
  * off from the join ("Tester (Freelance) / Test …").
  */
 const maskAlternatives = (title: string, excludes: readonly string[]): string[] => {
-  const raw = title.split(ALTERNATIVE_JOIN);
+  // "AI/ML" is one field, not a choice: "Software Engineer, AI/ML" is an ML role
+  const raw = title.replace(AI_ML_JOIN, "$1 ").split(ALTERNATIVE_JOIN);
   const parts = raw.map(tokenize);
   for (let i = 0; i + 1 < parts.length; i++) {
     const left = parts[i] ?? [];
@@ -574,12 +580,12 @@ export const isVisible = (
   if (!passesLocationRule(job.locations, settings)) return false;
   const keywordOk = job.sources.some((s) => {
     const kind = kindOf(s.source);
-    if (!kind) return false;
-    return (
-      passesKeywordRule(s.title, kind, settings, s.category) && passesExperienceRule(s, settings)
-    );
+    return kind !== undefined && passesKeywordRule(s.title, kind, settings, s.category);
   });
   if (!keywordOk) return false;
+  // Judged on every copy: a list's copy has no description (unknown years), so it
+  // can't outvote the board's "4+ years"
+  if (!job.sources.every((s) => passesExperienceRule(s, settings))) return false;
   if (!passesSalaryRule(job.salaryMinUsd, job.salaryMaxUsd, settings)) return false;
   const hasDirect = job.sources.some((s) => kindOf(s.source) === "ats");
   return hasDirect || settings.showSimplifyJobs;
