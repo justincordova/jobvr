@@ -108,6 +108,10 @@ const placeWords = (locations: readonly string[]): string => {
   return [...words].sort().join(" ");
 };
 
+const ROMAN_LEVEL: Record<string, string> = { "1": "i", "2": "ii", "3": "iii", "4": "iv" };
+/** A title's words, with a level written either way: Pathward's "Software Engineer 1" is "… I". */
+const titleWords = (title: string): string[] => tokenize(title).map((t) => ROMAN_LEVEL[t] ?? t);
+
 /**
  * Same company, same title, same places: a company posting one role several
  * times (H2O.ai's three "Software Engineer" listings). Places are your location
@@ -120,7 +124,7 @@ export const repostKey = (j: JobRecord, s: Pick<Settings, "locations">) => {
   const labels = matchedLocationLabels(j.locations, s);
   return [
     j.companyId ?? normalizeCompanyName(j.companyName),
-    tokenize(j.title).join(" "),
+    titleWords(j.title).join(" "),
     labels.length > 0 ? `@${labels.join("|")}` : placeWords(j.locations),
   ].join("\u0000");
 };
@@ -148,7 +152,7 @@ type RoleFields = Pick<JobRecord, "companyId" | "companyName" | "title" | "locat
  * 2026" or a requisition number. "(Backend)" stays, so specialties stay apart.
  */
 const roleBase = (j: RoleFields): string => {
-  const title = tokenize(j.title.replace(/\([^)]*\d[^)]*\)|\[[^\]]*\d[^\]]*\]/g, " "))
+  const title = titleWords(j.title.replace(/\([^)]*\d[^)]*\)|\[[^\]]*\d[^\]]*\]/g, " "))
     .filter((t) => !/^20\d\d$/.test(t))
     .join(" ");
   return `${j.companyId ?? normalizeCompanyName(j.companyName)}\u0000${title}`;

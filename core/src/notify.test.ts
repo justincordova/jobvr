@@ -152,6 +152,9 @@ describe("selectPushable", () => {
       locations: ["United States"],
     });
     await asList("copy");
+    // Pathward: applied to "Software Engineer I", the board posts "Software Engineer 1"
+    await addJob("applied-level", { state: "applied", title: "Software Engineer I" });
+    await addJob("level-copy", { title: "Software Engineer 1" });
     // Hiding a US-wide role says nothing about the same title in your city
     await addJob("hidden-remote", {
       state: "hidden",
