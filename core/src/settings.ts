@@ -146,6 +146,7 @@ export const DEFAULT_SETTINGS: Settings = {
     "platform engineer",
     "infrastructure engineer",
     "forward deployed engineer",
+    "fde",
     "devops",
     "site reliability",
     "sre",

@@ -54,6 +54,8 @@ describe("finding a company's board", () => {
 
   it("picks the guessed board with the most jobs, ignoring empty boards and errors", async () => {
     expect(slugCandidates("Acme Labs")).toContain("acme");
+    expect(slugCandidates("Clay")).toContain("claylabs");
+    expect(slugCandidates("Basis")).toContain("basis-ai");
     const registry: Registry = [
       board("gh", { acme: 0, AcmeLabs: 3 }),
       board("lv", { "acme-labs": 9 }, ["acmelabs"]),

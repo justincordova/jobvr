@@ -21,14 +21,17 @@ describe("slugCandidates", () => {
       "eliseai-hq",
       "eliseai-io",
       "eliseaiinc",
+      "eliseailabs",
       "elise-aihq",
       "elise-ai-hq",
       "elise-ai-io",
       "elise-aiinc",
+      "elise-ailabs",
       "elisehq",
       "elise-hq",
       "elise-io",
       "eliseinc",
+      "eliselabs",
     ]);
   });
 

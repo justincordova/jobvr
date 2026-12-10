@@ -2,7 +2,8 @@ import { type HttpClient, HttpError } from "./http";
 import type { Registry, SourceAdapter } from "./sources/types";
 
 const STRIP_SUFFIXES = new Set(["ai", "labs", "inc", "technologies", "software", "robotics", "hq"]);
-const LOWER_SUFFIXES = ["hq", "-hq", "-io", "inc"];
+// Clay's board is "claylabs", Basis's "basis-ai"
+const LOWER_SUFFIXES = ["hq", "-hq", "-io", "inc", "labs", "ai", "-ai"];
 
 /** "EliseAI Labs" → ["Elise", "AI", "Labs"]. */
 export const splitWords = (name: string): string[] =>
@@ -29,7 +30,10 @@ export const slugCandidates = (name: string): string[] => {
     lowerForms.push(lower.join(""), lower.join("-"));
   }
   for (const form of lowerForms) {
-    for (const suffix of LOWER_SUFFIXES) out.push(form + suffix);
+    for (const suffix of LOWER_SUFFIXES) {
+      // Not "eliseai" + "ai"
+      if (!form.endsWith(suffix.replace("-", ""))) out.push(form + suffix);
+    }
   }
   return [...new Set(out.filter(Boolean))];
 };

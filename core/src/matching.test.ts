@@ -77,6 +77,7 @@ describe("keyword rule", () => {
       "New Grad Engineer",
       "Machine Learning Compiler Engineer",
       "AI Forward Deployed Engineer",
+      "FDE, Enterprise (New Grad)",
       "Forward Deployed Software Engineer, New Grad - Warp Speed",
       "Software Engineer, Smart Contracts",
       "Software Engineer, Contracts Platform",
