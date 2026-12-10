@@ -142,6 +142,7 @@ describe("keyword rule", () => {
       "Software Engineer (Part-Time)",
       "Temporary Manager - Python Developer - Risk Technology & AI",
       "Android Police - News Editor",
+      "Developer Field Marketer",
       // From the wider board scan (Nov 2026)
       "Developer Engagement Team  (Contract)",
       "Software Engineer - Contractor",

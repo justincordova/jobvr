@@ -224,6 +224,8 @@ export const DEFAULT_SETTINGS: Settings = {
     "news editor",
     "editorial",
     "journalist",
+    // "Developer Field Marketer"
+    "marketer",
     "executive assistant",
     "technical support",
     "freelance",
