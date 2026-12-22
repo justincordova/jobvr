@@ -12,8 +12,9 @@ The company list looks after itself: companies the lists name are added
 automatically, tiered by an optional AI rater (OpenAI, about $0.0001 a company,
 at most 200 calls a day), and moved to a new board when theirs breaks.
 
-It runs in Docker on the Mac, at http://localhost:3000 there and over Tailscale
-from the phone and other devices. It polls as soon as it starts, so it can be
+It runs in Docker on the Mac or the PC, whichever is on, at http://localhost:3000
+there and over Tailscale from the phone and other devices. The data is in a
+Supabase database both share. It polls as soon as it starts, so it can be
 stopped whenever it isn't needed.
 
 - Design and behavior: [`docs/SPEC.md`](docs/SPEC.md)
@@ -53,7 +54,7 @@ pnpm dev                      # API on :3000 (migrations run on start)
 pnpm dev:web                  # web on :5173, proxying /api to :3000
 ```
 
-This is a separate database from the real one ("Deploy on the Mac" below). Both
+This is a separate database from the real one ("Deploy" below). Both
 use port 3000, so stop the `jobvr` project in Docker before `pnpm dev`.
 
 The scheduler is off in development (`SCHEDULER_ENABLED=false`); use the
@@ -75,16 +76,26 @@ shellcheck on `deploy/backup.sh`, a `docker compose config` check and a Docker
 smoke test. The web app stays on TypeScript 6 while the rest uses 7, because
 typescript-eslint supports TypeScript below 6.1 only.
 
-## Deploy on the Mac
+## Deploy
 
 One-time setup:
 
 1. Install Docker Desktop.
-2. In the Tailscale admin console, enable MagicDNS and HTTPS certificates, then
-   create an auth key (reusable is easiest; tag it if you use ACLs).
-3. Install Tailscale and the ntfy app on the phone. The Mac doesn't need the
-   Tailscale app: jobvr runs its own Tailscale node in Docker.
-4. Pick a long random ntfy topic (for example `openssl rand -hex 24`) and
+2. Create a Supabase project. In its SQL editor, give jobvr its own login:
+
+   ```sql
+   create role jobvr login password '<openssl rand -hex 24>';
+   grant create on database postgres to jobvr;
+   grant usage, create on schema public to jobvr;
+   ```
+
+   Tables this login creates aren't readable through Supabase's public API;
+   ones the default `postgres` login creates are.
+3. In the Tailscale admin console, enable MagicDNS and HTTPS certificates, then
+   create an auth key (reusable is easiest).
+4. Install Tailscale and the ntfy app on the phone. The machine running jobvr
+   doesn't need the Tailscale app: jobvr runs its own Tailscale node in Docker.
+5. Pick a long random ntfy topic (for example `openssl rand -hex 24`) and
    subscribe to it in the ntfy app.
 
 Then:
@@ -93,7 +104,8 @@ Then:
 git clone <repo> jobvr && cd jobvr
 cp .env.example .env
 # Edit .env:
-#   POSTGRES_PASSWORD=<openssl rand -hex 32>   (letters and digits only)
+#   SUPABASE_DATABASE_URL=postgresql://jobvr.<project>:<password>@<region>.pooler.supabase.com:5432/postgres?sslmode=verify-full
+#     (Connect > Session pooler in Supabase, with the login above)
 #   TS_AUTHKEY=tskey-auth-...
 #   NTFY_URL=https://ntfy.sh/<your-random-topic>
 #   PUBLIC_URL=https://jobvr.<your-tailnet>.ts.net
@@ -102,28 +114,24 @@ cp .env.example .env
 pnpm app:up        # docker compose up -d --build
 ```
 
-The app is now at http://localhost:3000 on the Mac, and at
+The app is now at http://localhost:3000, and at
 `https://jobvr.<your-tailnet>.ts.net` from any tailnet device. On the phone,
 open it in Safari or Chrome and choose "Add to Home Screen". The port is
 published on 127.0.0.1 only, so nothing is reachable from the LAN.
 
 Stop and start the `jobvr` project in Docker Desktop (or `docker compose stop` /
 `docker compose start`). Everything goes with it, its Tailscale node included.
-While it's stopped, or the Mac is asleep, the page doesn't load on other devices
+While it's stopped, or the machine is asleep, the page doesn't load on other devices
 and no pushes go out.
 
 With `ALLOWED_TAILNET_USERS` set, only those logins can make changes over
-Tailscale. Changes from the Mac's own http://localhost:3000 are allowed too
+Tailscale. Changes from the machine's own http://localhost:3000 are allowed too
 (`ALLOW_LOCAL_WRITES` in `docker-compose.yml`).
 
-Run it on one machine only: a second copy would poll and push twice, and two
-copies of the `tsstate` volume fight over the same Tailscale address.
-
-Seed it through the tailnet (Postgres is forwarded on port 5432 of the `jobvr`
-node; this one does need the Mac's Tailscale app connected):
+Seed the real database, or run any other script on it:
 
 ```sh
-DATABASE_URL=postgres://jobvr:<password>@jobvr.<your-tailnet>.ts.net:5432/jobvr pnpm seed
+NODE_EXTRA_CA_CERTS=deploy/supabase-ca.crt DATABASE_URL='<SUPABASE_DATABASE_URL>' pnpm seed
 ```
 
 Scripts only apply migrations to a local database. Against the real one they
@@ -131,23 +139,30 @@ first check its schema matches your checkout and stop if not ("deploy first").
 
 Update: `git pull && pnpm app:up`.
 
-The database password is read only when the `pgdata` volume is first created.
-Use letters and digits only: compose puts it into `DATABASE_URL` unescaped, and
-`/ # % $ @` break it. To change it later, change it in Postgres first, then in
-`.env`:
+### Switch machines
 
-```sh
-docker compose exec postgres psql -U jobvr -d jobvr -c "ALTER USER jobvr PASSWORD '<new hex password>'"
-# set POSTGRES_PASSWORD=<new hex password> in .env, then:
-docker compose up -d
-```
+Stop jobvr on one machine, then start it on the other. It has the same jobs, marks
+and settings, the same Tailscale address, and polls on start if one is due.
+
+- Both on at once doesn't harm the data (polls and pushes take a lock in the
+  database), but the phone's address flips between them until one is stopped.
+- After an update, `git pull && pnpm app:up` on both.
+- A new machine needs the repo, the same `.env`, and a copy of the `tsstate`
+  volume (the Tailscale identity); without it the node comes up as `jobvr-1`.
+
+### Supabase's free plan
+
+- 5 GB of transfer a month. Running takes about 10 MB an hour at a poll every
+  10 minutes, so it lasts around 16 hours a day. A longer poll interval in
+  Settings stretches it; the project's Usage page shows the total.
+- A project unused for a week is paused. Restore it from the dashboard.
+- No backups, so jobvr's own (below) are the only ones.
 
 ### Keep it reachable
 
 - **Tailscale key expiry**: node keys expire after about 180 days, and then the
   app drops off the tailnet. In the admin console, open Machines → `jobvr` →
-  "Disable key expiry", or use a tagged auth key (tagged nodes don't expire;
-  see the ACL below).
+  "Disable key expiry", or use a tagged auth key (tagged nodes don't expire).
 
 ### Check health
 
@@ -183,30 +198,9 @@ update (below). Go back to the latest with
 - **Tailscale auth key**: only used the first time the node logs in (its state
   lives in the `tsstate` volume). Revoke it in the admin console once `jobvr`
   is up.
-- **Database password**: see the steps under Update above.
-
-### Limit Postgres to the Mac
-
-Port 5432 is forwarded to the tailnet so the seed script can reach it. It's guarded only by
-the `POSTGRES_PASSWORD`, so by default every device on your tailnet can try it.
-A Tailscale access policy can allow 443 to all your devices and 5432 only to
-the Mac. Tag the node (create the auth key with `tag:jobvr`, which also turns
-off key expiry). Then merge rules like these into the policy file in the admin
-console. Merge, don't replace: replacing the default "allow all" removes access
-to your other devices.
-
-```json
-{
-  "tagOwners": { "tag:jobvr": ["autogroup:admin"] },
-  "hosts": { "mac": "100.x.y.z" },
-  "grants": [
-    { "src": ["autogroup:member"], "dst": ["tag:jobvr"], "ip": ["tcp:443"] },
-    { "src": ["mac"], "dst": ["tag:jobvr"], "ip": ["tcp:5432"] }
-  ]
-}
-```
-
-`100.x.y.z` is the Mac's Tailscale address (`tailscale ip -4` on the Mac).
+- **Database password**: `alter role jobvr password '<new>'` in Supabase's SQL
+  editor, then update `SUPABASE_DATABASE_URL` in `.env` and `docker compose up -d`
+  on every machine.
 
 ### Logs
 
@@ -242,14 +236,14 @@ they're JSON; in development (`pnpm dev`) and the scripts they're plain text:
 
 The `backup` service writes `jobvr-YYYY-MM-DD-HHMM.dump` at 03:00 Eastern and
 keeps the newest 14. It waits in 5-minute naps against the wall clock (a long
-sleep would stop counting while the Mac sleeps), so the dump runs
-up to ~5 minutes after 03:00, or soon after the Mac wakes if it slept through
+sleep would stop counting while the machine sleeps), so the dump runs
+up to ~5 minutes after 03:00, or soon after it wakes if it slept through
 it. If jobvr was stopped at 03:00, it takes one as soon as it starts. Each result is recorded in the database: Settings shows the last
 backup, and a failed backup (or none for 26 hours) sends one push a day until
 it's fixed. Updating `deploy/backup.sh` with `git pull` takes effect from the
 next night without recreating the container.
 
-Backups sit on the Mac's own disk unless `BACKUP_DIR` points elsewhere. Set it
+Each machine keeps its own backups, on its own disk unless `BACKUP_DIR` points elsewhere. Set it
 to a synced folder (iCloud Drive, Dropbox) so a dead disk doesn't take them too.
 
 Take one now (before an update, say) with:
@@ -262,9 +256,11 @@ Restore with the app stopped, so nothing writes mid-restore. A dump from an
 older version is fine: the app applies any newer migrations when it starts.
 
 ```sh
-docker compose stop app
+docker compose stop app      # on every machine
 # The dumps are in BACKUP_DIR (./backups unless .env sets it)
-docker compose exec -T postgres pg_restore -U jobvr -d jobvr --clean --if-exists < "<BACKUP_DIR>/jobvr-2026-11-13-0300.dump"
+docker compose run --rm -T --entrypoint bash backup -c \
+  'pg_restore -d "$DATABASE_URL" --clean --if-exists --no-owner --single-transaction' \
+  < "<BACKUP_DIR>/jobvr-2026-12-22-0300.dump"
 docker compose start app
 ```
 

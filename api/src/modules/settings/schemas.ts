@@ -25,7 +25,7 @@ export const SettingsPayload = z
     lastPollOkAt: isoNullable,
     lastPushAt: isoNullable,
     lastVisitAt: isoNullable,
-    /** Recorded by the PC's backup service; both null where none runs. */
+    /** Recorded by the backup service; both null where none runs. */
     backup: z.object({ lastBackupAt: isoNullable, problem: z.string().nullable() }),
     /** ATS sources whose every board failed in the latest polls. */
     sourceOutages: z.array(

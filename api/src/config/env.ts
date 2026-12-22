@@ -46,7 +46,7 @@ export const EnvSchema = z.object({
     .default("postgres://jobvr:jobvr@localhost:5432/jobvr")
     .refine((url) => URL.canParse(url) && new URL(url).pathname.length > 1, {
       message:
-        "DATABASE_URL doesn't parse; on the PC use a letters-and-digits POSTGRES_PASSWORD (openssl rand -hex 32), since / # % $ break the URL",
+        "DATABASE_URL doesn't parse; use a letters-and-digits password, since / # % $ break the URL",
     }),
   /** Full ntfy topic URL (secret). Pushes are skipped with a warning when unset. */
   NTFY_URL: z

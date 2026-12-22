@@ -71,7 +71,7 @@ export const runPollStallCheck = async (options: {
   try {
     await options.notifier.send({
       title: "jobvr polling stalled",
-      body: `No poll has finished for ${describe(stalledMs)}. On the PC: docker compose logs app`,
+      body: `No poll has finished for ${describe(stalledMs)}. Where jobvr runs: docker compose logs app`,
     });
   } catch (err) {
     log.warn({ err }, "polling-stalled push failed; retrying next tick");

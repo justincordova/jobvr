@@ -52,7 +52,7 @@ jobs:
       - name: Deploy files
         run: |
           shellcheck deploy/backup.sh
-          printf 'POSTGRES_PASSWORD=ci\nTS_AUTHKEY=ci\n' > .env
+          printf 'SUPABASE_DATABASE_URL=ci\nTS_AUTHKEY=ci\n' > .env
           docker compose -f docker-compose.yml config -q
           rm .env
 

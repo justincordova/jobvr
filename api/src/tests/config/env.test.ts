@@ -22,7 +22,7 @@ describe("EnvSchema", () => {
   it("explains a DATABASE_URL broken by special characters in the password", () => {
     const r = EnvSchema.safeParse({ DATABASE_URL: "postgres://jobvr:ab/c#d@postgres:5432/jobvr" });
     expect(r.success).toBe(false);
-    expect(r.error?.issues[0]?.message).toContain("openssl rand -hex 32");
+    expect(r.error?.issues[0]?.message).toContain("letters-and-digits password");
   });
 
   it("requires an http(s) ntfy URL with a topic", () => {

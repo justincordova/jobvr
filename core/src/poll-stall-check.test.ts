@@ -48,7 +48,7 @@ describe("runPollStallCheck", () => {
     expect(sent).toEqual([
       {
         title: "jobvr polling stalled",
-        body: "No poll has finished for 5 hours. On the PC: docker compose logs app",
+        body: "No poll has finished for 5 hours. Where jobvr runs: docker compose logs app",
       },
     ]);
     const later = new Date(NOW.getTime() + 6 * HOUR);

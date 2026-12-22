@@ -29,7 +29,7 @@ const migrationLevels = async (pool: ReturnType<typeof createDatabase>["pool"]) 
 
 /**
  * Connects with DATABASE_URL. A local (dev) database gets pending migrations
- * applied; a remote one (the PC, through the tailnet) never does, since that
+ * applied; a remote one (Supabase) never does, since that
  * would put this checkout's schema on production before it's deployed. Its
  * schema must match this checkout instead.
  */
@@ -47,7 +47,7 @@ export const openDatabase = async () => {
     await database.close();
     fail(
       applied < local
-        ? `${host} has ${applied} of this checkout's ${local} migrations: deploy first (on the PC: git pull && docker compose up -d --build), then rerun`
+        ? `${host} has ${applied} of this checkout's ${local} migrations: deploy first (git pull && docker compose up -d --build), then rerun`
         : `${host} has ${applied} migrations but this checkout has ${local}: git pull, then rerun`,
     );
   }

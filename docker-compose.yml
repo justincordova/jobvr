@@ -1,6 +1,6 @@
-# The real deployment (the Mac, since Dec 2026). The app is published on this machine's
-# loopback only (http://localhost:3000); every other device comes in through the Tailscale
-# sidecar (HTTPS for the app, TCP 5432 for Postgres), which starts and stops with the rest.
+# The real deployment, on whichever machine is running it (the data is in Supabase). The app
+# is published on this machine's loopback only (http://localhost:3000); every other device
+# comes in through the Tailscale sidecar (HTTPS), which starts and stops with the rest.
 # Docker Desktop keeps container logs forever by default; cap each service at 50 MB
 x-logging: &logging
   driver: json-file
@@ -9,23 +9,6 @@ x-logging: &logging
     max-file: "5"
 
 services:
-  postgres:
-    image: postgres:18
-    environment:
-      POSTGRES_USER: jobvr
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
-      POSTGRES_DB: jobvr
-    volumes:
-      # Postgres 18 keeps data under /var/lib/postgresql/18/docker; mount the parent
-      - pgdata:/var/lib/postgresql
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U jobvr -d jobvr"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-    restart: unless-stopped
-    logging: *logging
-
   app:
     build: .
     # Only what the app reads: not all of .env, which holds TS_AUTHKEY and the backup paths
@@ -43,22 +26,24 @@ services:
       NODE_ENV: production
       HOST: 0.0.0.0
       PORT: 3000
-      DATABASE_URL: postgres://jobvr:${POSTGRES_PASSWORD}@postgres:5432/jobvr
+      # One database for every machine that runs jobvr: see "Switch machines" in README.md
+      DATABASE_URL: ${SUPABASE_DATABASE_URL:?set SUPABASE_DATABASE_URL in .env}
+      # Supabase signs its certificate itself
+      NODE_EXTRA_CA_CERTS: /certs/supabase-ca.crt
       SCHEDULER_ENABLED: "true"
       AUTH_MODE: none
       # The app is same-origin behind Tailscale; .env.example's localhost origins are for
-      # the Mac and would let a localhost page on any tailnet device read and write jobvr
+      # development and would let a localhost page on any tailnet device read and write jobvr
       ALLOWED_ORIGINS: ""
       # Only Tailscale reaches the app, and it sets X-Forwarded-For to the device's tailnet
       # address: each device gets its own rate-limit bucket
       TRUST_PROXY: "true"
-      # .env.example's LOG_LEVEL is for the Mac (debug); set PC_LOG_LEVEL=debug to dig into an issue
+      # .env.example's LOG_LEVEL is for development (debug); set PC_LOG_LEVEL=debug to dig into an issue
       LOG_LEVEL: ${PC_LOG_LEVEL:-info}
     ports:
       - "127.0.0.1:3000:3000"
-    depends_on:
-      postgres:
-        condition: service_healthy
+    volumes:
+      - ./deploy/supabase-ca.crt:/certs/supabase-ca.crt:ro
     restart: unless-stopped
     logging: *logging
 
@@ -83,7 +68,8 @@ services:
     image: postgres:18
     environment:
       TZ: America/New_York
-      PGPASSWORD: ${POSTGRES_PASSWORD}
+      DATABASE_URL: ${SUPABASE_DATABASE_URL}
+      PGSSLROOTCERT: /scripts/supabase-ca.crt
       KEEP: "14"
     entrypoint: ["/bin/bash", "/scripts/backup.sh"]
     volumes:
@@ -91,12 +77,8 @@ services:
       - ./deploy:/scripts:ro
       # Point BACKUP_DIR at a synced folder (OneDrive/Dropbox) for off-machine copies
       - ${BACKUP_DIR:-./backups}:/backups
-    depends_on:
-      postgres:
-        condition: service_healthy
     restart: unless-stopped
     logging: *logging
 
 volumes:
-  pgdata:
   tsstate:

@@ -76,7 +76,7 @@ export const runBackupCheck = async (options: {
   try {
     await options.notifier.send({
       title: "jobvr backup problem",
-      body: `${problem[0]?.toUpperCase()}${problem.slice(1)}. On the PC: docker compose logs backup`,
+      body: `${problem[0]?.toUpperCase()}${problem.slice(1)}. Where jobvr runs: docker compose logs backup`,
     });
   } catch (err) {
     log.warn({ err }, "backup alert push failed; retrying next tick");

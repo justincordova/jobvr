@@ -58,7 +58,7 @@ describe("runBackupCheck", () => {
     expect(sent).toEqual([
       {
         title: "jobvr backup problem",
-        body: "The last backup failed: pg_dump: connection refused. On the PC: docker compose logs backup",
+        body: "The last backup failed: pg_dump: connection refused. Where jobvr runs: docker compose logs backup",
       },
     ]);
     // Same day: not again
