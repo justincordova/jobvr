@@ -51,6 +51,12 @@ pnpm dev                      # API on :3000 (migrations run on start)
 pnpm dev:web                  # web on :5173, proxying /api to :3000
 ```
 
+To use jobvr on the Mac rather than work on it, `pnpm app:up` builds and runs the
+whole app in Docker on http://localhost:3000, on the same database and with the
+scheduler on. After that, stop and start the `jobvr` project in Docker Desktop; run
+`pnpm app:up` again to pick up code changes. Stop `pnpm dev` first: both use port
+3000, and both would poll if the scheduler is on in `.env`.
+
 The scheduler is off in development (`SCHEDULER_ENABLED=false`); use the
 scripts instead:
 

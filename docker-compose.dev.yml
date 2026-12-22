@@ -1,4 +1,5 @@
-# Mac development: Postgres only, published on localhost.
+# Mac: Postgres for development, published on localhost. `pnpm app:up` also runs the
+# built app (API, web and scheduler) on http://localhost:3000, on the same database.
 services:
   postgres:
     image: postgres:18
@@ -18,6 +19,32 @@ services:
       timeout: 3s
       retries: 10
     restart: unless-stopped
+
+  app:
+    build: .
+    container_name: jobvr-dev-app
+    # Opt-in, so `pnpm db:up` stays Postgres only: `pnpm dev` needs port 3000 too
+    profiles: ["app"]
+    environment:
+      DATABASE_URL: postgres://jobvr:jobvr@postgres:5432/jobvr
+      SCHEDULER_ENABLED: "true"
+      PUBLIC_URL: http://localhost:3000
+      ALLOWED_ORIGINS: ""
+      RATE_LIMIT_MAX: 300
+      NTFY_URL: ${NTFY_URL:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-5-mini}
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
 
 volumes:
   jobvr-dev-pg:
