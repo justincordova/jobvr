@@ -119,7 +119,7 @@ The app is now at http://localhost:3000, and at
 open it in Safari or Chrome and choose "Add to Home Screen". The port is
 published on 127.0.0.1 only, so nothing is reachable from the LAN.
 
-Stop and start the `jobvr` project in Docker Desktop (or `docker compose stop` /
+Stop and start the `jobvr` project in Docker Desktop or OrbStack (or `docker compose stop` /
 `docker compose start`). Everything goes with it, its Tailscale node included.
 While it's stopped, or the machine is asleep, the page doesn't load on other devices
 and no pushes go out.
@@ -144,6 +144,10 @@ Update: `git pull && pnpm app:up`.
 Stop jobvr on one machine, then start it on the other. It has the same jobs, marks
 and settings, the same Tailscale address, and polls on start if one is due.
 
+- Shutting a machine down (or quitting Docker) counts as stopping it: jobvr stays
+  off until you start it again. Crashes still restart it (`deploy/keep-running.sh`).
+- Sleep, like a closed laptop lid, only pauses it: it carries on after waking. Stop it
+  if the other machine has taken over in the meantime.
 - Both on at once doesn't harm the data (polls and pushes take a lock in the
   database), but the phone's address flips between them until one is stopped.
 - After an update, `git pull && pnpm app:up` on both.

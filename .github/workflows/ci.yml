@@ -51,7 +51,7 @@ jobs:
       # shellcheck is preinstalled on the runner
       - name: Deploy files
         run: |
-          shellcheck deploy/backup.sh
+          shellcheck deploy/*.sh
           printf 'SUPABASE_DATABASE_URL=ci\nTS_AUTHKEY=ci\n' > .env
           docker compose -f docker-compose.yml config -q
           rm .env

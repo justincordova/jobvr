@@ -11,6 +11,9 @@ x-logging: &logging
 services:
   app:
     build: .
+    # Restarts after a crash, but not when Docker starts: see the script
+    entrypoint: ["/bin/sh", "/scripts/keep-running.sh"]
+    command: ["node", "--enable-source-maps", "dist/index.js"]
     # Only what the app reads: not all of .env, which holds TS_AUTHKEY and the backup paths
     environment:
       APP_NAME: ${APP_NAME:-jobvr}
@@ -44,13 +47,16 @@ services:
       - "127.0.0.1:3000:3000"
     volumes:
       - ./deploy/supabase-ca.crt:/certs/supabase-ca.crt:ro
-    restart: unless-stopped
+      - ./deploy:/scripts:ro
+    restart: "no"
     logging: *logging
 
   tailscale:
     # Pinned so a restart can't pull a breaking release; bump by hand
     image: tailscale/tailscale:v1.104.7
     hostname: jobvr
+    entrypoint: ["/bin/sh", "/scripts/keep-running.sh"]
+    command: ["/usr/local/bin/containerboot"]
     environment:
       TS_AUTHKEY: ${TS_AUTHKEY:?set TS_AUTHKEY in .env}
       TS_STATE_DIR: /var/lib/tailscale
@@ -59,9 +65,10 @@ services:
     volumes:
       - tsstate:/var/lib/tailscale
       - ./deploy/tailscale:/config:ro
+      - ./deploy:/scripts:ro
     depends_on:
       - app
-    restart: unless-stopped
+    restart: "no"
     logging: *logging
 
   backup:
@@ -77,7 +84,7 @@ services:
       - ./deploy:/scripts:ro
       # Point BACKUP_DIR at a synced folder (OneDrive/Dropbox) for off-machine copies
       - ${BACKUP_DIR:-./backups}:/backups
-    restart: unless-stopped
+    restart: "no"
     logging: *logging
 
 volumes:
