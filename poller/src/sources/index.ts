@@ -6,6 +6,7 @@ import { lever } from "./lever";
 import { simplify } from "./simplify";
 import { smartrecruiters } from "./smartrecruiters";
 import { speedyapply } from "./speedyapply";
+import { vanshb03 } from "./vanshb03";
 import { workable } from "./workable";
 
 /** Source registry. Adding a source = one adapter file + one entry here. */
@@ -18,4 +19,5 @@ export const adapters: Registry = [
   simplify,
   speedyapply,
   jobright,
+  vanshb03,
 ];

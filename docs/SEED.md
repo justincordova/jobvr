@@ -226,7 +226,7 @@ Most mid-size and large companies post on systems jobvr can't read, so
 | SimplifyJobs/New-Grad-Positions             | 19k  | (in use)        | JSON with ids                                                                          |
 | speedyapply/2027-SWE-College-Jobs           | 913  | 115             | Links go to the postings. Added: first poll +43 new jobs, 16 merged into existing ones |
 | jobright-ai/2026-Software-Engineer-New-Grad | 641  | 61              | Links go to jobright.ai pages (dedupe by company + title). Added: +53 new, 12 merged   |
-| vanshb03/New-Grad-2027                      | 2080 | 373             | Not added: see below                                                                   |
+| vanshb03/New-Grad-2027                      | 2080 | 373             | Not added in Nov; added Dec 2026 from its JSON (see below)                             |
 
 After both (and matching "Palantir Technologies" to Palantir), the feed went
 from 174 to 262 rows (89 new: 66 Unlisted, 10 Corporate, 5 S, 5 A, 3 Mid; 51
@@ -245,6 +245,16 @@ request per row; multi-city rows hide their places in `<details>` blocks. Of
 its 373 NY/NJ/PA/Remote rows only 75 were posted in November, and those
 sampled (CrossCountry, Empire State Realty Trust, Bask Health, Citi) were
 already in the feed.
+
+Added in Dec 2026 (source `vanshb03`, prefix `vb`). It now reads
+`.github/scripts/listings.json` (the README's data, same shape as
+SimplifyJobs'), which has every row's places as a list. Of 930 open rows,
+about 690 weren't on SimplifyJobs, and real applications were coming from it
+(tastytrade). Its "New Grad 2027:" title tag is dropped, which took
+company + title matches with SimplifyJobs from 136 to 242. Its links are still
+`go.vansh.nyc` redirects; they aren't followed (a request per row) but are
+marked `indirectLinks` like Jobright's, so another list's direct link replaces
+them and copies merge by company + title.
 
 ## Suggested backlog (Nov 2026)
 

@@ -539,6 +539,7 @@ describe("settings routes", () => {
       "simplify",
       "speedyapply",
       "jobright",
+      "vanshb03",
     ]);
     // One health entry per new-grad list
     expect(data.data.sourceHealth).toEqual([
@@ -549,6 +550,7 @@ describe("settings routes", () => {
       }),
       expect.objectContaining({ source: "speedyapply", label: "SpeedyApply" }),
       expect.objectContaining({ source: "jobright", label: "Jobright" }),
+      expect.objectContaining({ source: "vanshb03", label: "vanshb03" }),
     ]);
 
     const patched = await client.api.settings.$patch({
