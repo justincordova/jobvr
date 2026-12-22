@@ -432,15 +432,29 @@ export const listJobs = async (
 
   const entryLevel = (j: JobRecord) => isEntryLevelJob(j, s, kindOf);
   // Only the feed and "new since your last visit" leave copies out
-  const handled =
-    view === "feed" || lastVisitAt ? await loadHandledRoles(db, s, kindOf, now) : () => false;
+  // Together, not one after another: each is a round trip to a possibly remote database
+  const [handled, all, candidates] = await Promise.all([
+    view === "feed" || lastVisitAt ? loadHandledRoles(db, s, kindOf, now) : () => false,
+    loadJobViews(db, and(...conds)),
+    lastVisitAt
+      ? loadJobViews(
+          db,
+          and(
+            inArray(jobs.state, ["new", "saved"]),
+            eq(jobs.baseline, false),
+            isNull(jobs.closedAt),
+            gt(jobs.firstSeenAt, lastVisitAt),
+            gte(jobs.effectiveAt, new Date(now.getTime() - s.maxJobAgeHours * HOUR)),
+          ),
+        )
+      : [],
+  ]);
   const isNew = (j: JobRecord) =>
     lastVisitAt !== null &&
     j.firstSeenAt > lastVisitAt &&
     isFreshMatch(j, s, kindOf, now) &&
     !handled(j);
 
-  const all = await loadJobViews(db, and(...conds));
   const words = searchWords(query.q);
   const filtered = all.filter((j) => {
     if (applyV && !isVisible(j, s, kindOf)) return false;
@@ -473,16 +487,6 @@ export const listJobs = async (
   let newSinceLastVisit = 0;
   let newJobs: JobWithFlags[] = [];
   if (lastVisitAt) {
-    const candidates = await loadJobViews(
-      db,
-      and(
-        inArray(jobs.state, ["new", "saved"]),
-        eq(jobs.baseline, false),
-        isNull(jobs.closedAt),
-        gt(jobs.firstSeenAt, lastVisitAt),
-        gte(jobs.effectiveAt, new Date(now.getTime() - s.maxJobAgeHours * HOUR)),
-      ),
-    );
     const fresh = collapseReposts(candidates.filter(isNew), s);
     newSinceLastVisit = fresh.length;
     newJobs = fresh.slice(0, NEW_JOBS_SHOWN).map(withFlags);

@@ -20,7 +20,14 @@ import { isDue } from "../schedule";
 import { maxStoreWindowMs, type Settings } from "../settings";
 import { getAdapter } from "../sources/registry";
 import type { FetchResult, Registry } from "../sources/types";
-import { processTarget, recordFailure, type Target, type TargetStats } from "./process";
+import {
+  emptyStats,
+  processTarget,
+  recordFailure,
+  recordNotModified,
+  type Target,
+  type TargetStats,
+} from "./process";
 import { indexCompanies } from "./resolve";
 import { type JobMap, type MemJob, WorkingSet } from "./store";
 
@@ -544,6 +551,18 @@ export const runPoll = async (options: RunPollOptions): Promise<PollSummary> => 
       const boards = new Set(
         targets.flatMap((t) => (t.kind === "company" ? [`${t.company.id}|${t.adapter.id}`] : [])),
       );
+      const notModified = ordered.filter((t) => {
+        const f = fetched.get(t.key);
+        return f && "result" in f && f.result.status === "not_modified";
+      });
+      const recorded = await recordNotModified(
+        db,
+        notModified.map((t) => t.key),
+        clock(),
+      ).catch((err) => {
+        log.warn({ err }, "couldn't record the unchanged boards together; doing them one by one");
+        return new Set<string>();
+      });
       const outcomes: TargetOutcome[] = [];
       for (const target of ordered) {
         if (stopIfLost()) return { ran: false, reason: "lock_lost" } as const;
@@ -577,6 +596,20 @@ export const runPoll = async (options: RunPollOptions): Promise<PollSummary> => 
             `${label} · not fetched: the ${formatDuration(options.budgetMs ?? POLL_BUDGET_MS)} poll budget ran out; next poll retries`,
           );
           outcomes.push({ key: target.key, label, status: "skipped" });
+          continue;
+        }
+        if (recorded.has(target.key) && "result" in f) {
+          const outcome: TargetOutcome = {
+            key: target.key,
+            label,
+            status: "not_modified",
+            stats: emptyStats(),
+            durationMs: f.ms,
+            listings: null,
+            details: f.details,
+          };
+          logTarget(log, outcome);
+          outcomes.push(outcome);
           continue;
         }
         const now = clock();

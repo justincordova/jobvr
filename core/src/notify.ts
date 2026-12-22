@@ -94,7 +94,8 @@ export const selectPushable = async (
   settings: Settings,
   now: Date,
 ): Promise<JobRecord[]> => {
-  const candidates = await loadJobViews(
+  const kindOf = kindLookup(registry);
+  const unpushed = await loadJobViews(
     database.db,
     and(
       isNull(jobs.notifiedAt),
@@ -104,7 +105,9 @@ export const selectPushable = async (
       gte(jobs.effectiveAt, new Date(now.getTime() - settings.maxJobAgeHours * 3_600_000)),
     ),
   );
-  const kindOf = kindLookup(registry);
+  const candidates = unpushed.filter((j) => isFreshMatch(j, settings, kindOf, now));
+  // Most ticks: skip loading every handled and pushed role
+  if (candidates.length === 0) return [];
   const handled = await loadHandledRoles(database.db, settings, kindOf, now);
   // A list posting a pushed role again under a new id (Jobright listed Jane Street's
   // role 5 times in 4 days) isn't news, even after the first copy closed
@@ -113,12 +116,7 @@ export const selectPushable = async (
     gte(jobs.notifiedAt, new Date(now.getTime() - HANDLED_ROLE_DAYS * DAY_MS)),
   );
   const pushedRoles = new Set(pushed.map((j) => repostKey(j, settings)));
-  return candidates.filter(
-    (j) =>
-      isFreshMatch(j, settings, kindOf, now) &&
-      !handled(j) &&
-      !pushedRoles.has(repostKey(j, settings)),
-  );
+  return candidates.filter((j) => !handled(j) && !pushedRoles.has(repostKey(j, settings)));
 };
 
 export const pushBody = (count: number) => `${count} new job${count === 1 ? "" : "s"}`;

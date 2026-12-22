@@ -1,6 +1,6 @@
-import { and, eq, inArray, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { FAILURES_BEFORE_REVIEW, FUZZY_TITLE_THRESHOLD, type JobState } from "../constants";
-import type { Tx } from "../db/client";
+import type { DbOrTx, Tx } from "../db/client";
 import {
   type CompanyRow,
   companies,
@@ -65,7 +65,7 @@ export interface ProcessContext {
   boards: ReadonlySet<string>;
 }
 
-const emptyStats = (): TargetStats => ({
+export const emptyStats = (): TargetStats => ({
   inserted: 0,
   merged: 0,
   skippedOld: 0,
@@ -681,6 +681,43 @@ export const processTarget = async (ctx: ProcessContext): Promise<TargetStats> =
       .where(eq(companies.id, company.id));
   }
   return stats;
+};
+
+/**
+ * Records "checked, nothing new" for many targets in one query (most boards on most polls;
+ * one transaction each is minutes over a remote database). Returns the keys it covered. The
+ * rest need `processTarget`: no baseline yet, a company to clear from needs review, or one
+ * moved or untracked since the poll started.
+ */
+export const recordNotModified = async (
+  db: DbOrTx,
+  keys: readonly string[],
+  now: Date,
+): Promise<Set<string>> => {
+  if (keys.length === 0) return new Set();
+  const unchanged = db
+    .select({ id: companies.id })
+    .from(companies)
+    .where(
+      and(
+        eq(companies.ats, sourceState.source),
+        eq(companies.slug, sourceState.slug),
+        eq(companies.track, true),
+        eq(companies.status, "ok"),
+      ),
+    );
+  const rows = await db
+    .update(sourceState)
+    .set({ lastAttemptAt: now, lastSuccessAt: now, consecutiveFailures: 0, lastError: null })
+    .where(
+      and(
+        inArray(sourceState.key, [...keys]),
+        isNotNull(sourceState.baselinedAt),
+        or(isNull(sourceState.companyId), inArray(sourceState.companyId, unchanged)),
+      ),
+    )
+    .returning({ key: sourceState.key });
+  return new Set(rows.map((r) => r.key));
 };
 
 /**

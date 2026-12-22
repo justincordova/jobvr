@@ -54,7 +54,6 @@ export const runAutoAddCompanies = async (
   if (!settings.suggestCompanies) return { added: [], failed: [] };
 
   const disabled = new Set(settings.disabledSources);
-  const known = indexCompanies(await listCompanies(db));
   const boardOf = (s: SuggestionRow) => {
     const adapter = getAdapter(registry, s.ats);
     return adapter?.kind === "ats" && adapter.probe && s.slug && !disabled.has(adapter.id)
@@ -69,6 +68,8 @@ export const runAutoAddCompanies = async (
       return failedAt === undefined || now - failedAt >= AUTO_ADD_RETRY_MS;
     })
     .slice(0, AUTO_ADD_PER_RUN);
+  if (candidates.length === 0) return { added: [], failed: [] };
+  const known = indexCompanies(await listCompanies(db));
 
   const added: string[] = [];
   const failed: string[] = [];

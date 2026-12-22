@@ -17,6 +17,7 @@ import type {
   SourceJob,
 } from "../sources/types";
 import { createTestDatabase } from "../testing/db";
+import { recordNotModified } from "./process";
 import { runPoll } from "./run-poll";
 
 const T0 = new Date("2026-11-12T15:00:00Z");
@@ -579,6 +580,43 @@ describe("runPoll: health and transactions", () => {
     expect((await database.db.select().from(companies))[0]?.status).toBe("ok");
     // The first successful poll is still the baseline
     expect((await allJobs())[0]?.baseline).toBe(true);
+  });
+
+  it("records unchanged boards together, and leaves the ones that need more to the full path", async () => {
+    const acme = await addAcme();
+    const add = (name: string) =>
+      createCompany(database.db, {
+        name,
+        tier: "C",
+        track: true,
+        ats: "greenhouse",
+        slug: name.toLowerCase(),
+        status: "ok",
+      });
+    const moved = await add("Moved");
+    const review = await add("Review");
+    for (const slug of ["acme", "moved", "review"]) env.boards.set(slug, []);
+    await poll();
+    const [a, m, r] = [acme, moved, review].map((c) => companyStateKey(c.id)) as [
+      string,
+      string,
+      string,
+    ];
+    const { db } = database;
+    await db.update(sourceState).set({ consecutiveFailures: 2, lastError: "HTTP 503" });
+    await db.update(companies).set({ slug: "elsewhere" }).where(eq(companies.id, moved.id));
+    await db.update(companies).set({ status: "needs_review" }).where(eq(companies.id, review.id));
+
+    const now = new Date(T0.getTime() + HOUR);
+    expect(await recordNotModified(db, [a, m, r, "company:unknown"], now)).toEqual(new Set([a]));
+    expect(await stateOf(a)).toMatchObject({
+      lastSuccessAt: now,
+      consecutiveFailures: 0,
+      lastError: null,
+      baselinedAt: T0,
+    });
+    expect(await stateOf(m)).toMatchObject({ lastSuccessAt: T0, consecutiveFailures: 2 });
+    expect(await stateOf(r)).toMatchObject({ lastSuccessAt: T0, consecutiveFailures: 2 });
   });
 
   it("logs what a failing board needs: name, streak, status, and the needs-review move", async () => {
