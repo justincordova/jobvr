@@ -6,7 +6,7 @@ import {
   schema,
 } from "@jobvr/core";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { STUCK_TICK_MS, startScheduler } from "@/scheduler";
+import { DATABASE_CHECK_MS, STUCK_TICK_MS, startScheduler } from "@/scheduler";
 import { setupTestDeps } from "./helpers";
 
 const silent = {
@@ -100,6 +100,45 @@ describe("scheduler", () => {
     await tick;
     expect(performance.now() - t0).toBeLessThan(1_000);
     await ctx.database.db.delete(schema.companies);
+  });
+
+  it("polls as soon as a stopped database is back", async () => {
+    await ctx.database.db.update(schema.settings).set({ lastPollAt: null });
+    const fetch = vi.fn(async () => ({ status: "not_modified" as const }));
+    const source: SourceAdapter = {
+      id: "simplify",
+      label: "SimplifyJobs",
+      kind: "aggregator",
+      idPrefix: "sj",
+      concurrency: 1,
+      fetch,
+    };
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const query = vi.spyOn(ctx.database.pool, "query");
+    const scheduler = startScheduler({
+      database: ctx.database,
+      registry: [source],
+      publicUrl: "http://localhost:5173",
+      logger: silent as never,
+    });
+    try {
+      // Answering all along: nothing to catch up on
+      await vi.advanceTimersByTimeAsync(DATABASE_CHECK_MS);
+      await query.mock.results[0]?.value;
+      expect(fetch).not.toHaveBeenCalled();
+
+      query.mockImplementationOnce(() => Promise.reject(new Error("ECONNREFUSED")));
+      await vi.advanceTimersByTimeAsync(DATABASE_CHECK_MS);
+      expect(query).toHaveBeenCalledTimes(2);
+      expect(fetch).not.toHaveBeenCalled();
+
+      await vi.advanceTimersByTimeAsync(DATABASE_CHECK_MS);
+      await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    } finally {
+      await scheduler.stop();
+      query.mockRestore();
+      vi.useRealTimers();
+    }
   });
 
   it("asks for a restart once when a tick hangs past STUCK_TICK_MS", async () => {

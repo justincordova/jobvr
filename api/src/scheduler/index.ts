@@ -35,6 +35,9 @@ export const UPKEEP_BUDGET_MS = 60_000;
  */
 export const STUCK_TICK_MS = 30 * 60_000;
 
+/** How often the scheduler checks that the database answers. */
+export const DATABASE_CHECK_MS = 15_000;
+
 export interface SchedulerOptions {
   database: Database;
   registry: Registry;
@@ -196,6 +199,28 @@ export const startScheduler = (options: SchedulerOptions) => {
     log.info({ sleptMs: gap }, `woke after ${formatDuration(gap)}: ticking now`);
     void tick();
   }, WAKE_CHECK_MS);
+  // Once a stopped database is back, tick now: every tick while it was down failed
+  let databaseDown = false;
+  let checkingDatabase = false;
+  const checkDatabase = async () => {
+    if (checkingDatabase) return;
+    checkingDatabase = true;
+    try {
+      await database.pool.query("select 1");
+      // A tick still running may have failed its poll already: wait for it to end
+      if (!databaseDown || running !== null || stopping.signal.aborted) return;
+      databaseDown = false;
+      log.info({}, "database is back: ticking now");
+      void tick();
+    } catch (err) {
+      if (databaseDown || stopping.signal.aborted) return;
+      databaseDown = true;
+      log.warn({ err }, "database unreachable; polls resume once it's back");
+    } finally {
+      checkingDatabase = false;
+    }
+  };
+  const databaseCheck = setInterval(() => void checkDatabase(), DATABASE_CHECK_MS);
   return {
     tick,
     /** Stops ticking, aborts a running poll, and resolves when the running tick is done. */
@@ -203,6 +228,7 @@ export const startScheduler = (options: SchedulerOptions) => {
       clearTimeout(first);
       clearInterval(interval);
       clearInterval(wake);
+      clearInterval(databaseCheck);
       stopping.abort();
       await current;
     },
