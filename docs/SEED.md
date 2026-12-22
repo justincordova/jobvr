@@ -277,6 +277,14 @@ triaged by hand:
 - Left open (unclear): Lumaril, Multi Media, Natuvion, neurohire.ai, Orbis
   Operations.
 
+## Moved boards (Dec 2026)
+
+- Parabola is now called Prowork: Ashby `prowork.ai`. Abnormal AI moved from
+  Greenhouse to Ashby `abnormal.ai`.
+- Cursor and xAI are part of SpaceX and their own boards are gone: both are
+  `manual_only`, and SpaceX (Greenhouse `spacex`) is tracked instead.
+- Radical AI: its Lever board is gone and no new one was found.
+
 ## Tier list (Nov 2026)
 
 Tiers follow a personal S/A/B/C list: **Mid is the B tier** (solid product,
