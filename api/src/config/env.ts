@@ -86,6 +86,11 @@ export const EnvSchema = z.object({
         .map((login) => login.trim().toLowerCase())
         .filter(Boolean),
     ),
+  /** Lets http://localhost on the host write too when ALLOWED_TAILNET_USERS is set. */
+  ALLOW_LOCAL_WRITES: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((value) => value === "true"),
   SCHEDULER_ENABLED: z
     .enum(["true", "false"])
     .default("false")

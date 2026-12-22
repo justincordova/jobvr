@@ -1,5 +1,6 @@
-# Home PC (Docker Desktop + WSL2). Nothing is published on the host: the only way
-# in is the Tailscale sidecar (HTTPS for the app, TCP 5432 for Postgres from the Mac).
+# The real deployment (the Mac, since Dec 2026). The app is published on this machine's
+# loopback only (http://localhost:3000); every other device comes in through the Tailscale
+# sidecar (HTTPS for the app, TCP 5432 for Postgres), which starts and stops with the rest.
 # Docker Desktop keeps container logs forever by default; cap each service at 50 MB
 x-logging: &logging
   driver: json-file
@@ -35,6 +36,7 @@ services:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_MODEL: ${OPENAI_MODEL:-gpt-6-luna}
       ALLOWED_TAILNET_USERS: ${ALLOWED_TAILNET_USERS:-}
+      ALLOW_LOCAL_WRITES: "true"
       RATE_LIMIT_MAX: ${RATE_LIMIT_MAX:-100}
       RATE_LIMIT_WINDOW: ${RATE_LIMIT_WINDOW:-60000}
       REQUEST_TIMEOUT_MS: ${REQUEST_TIMEOUT_MS:-30000}
@@ -52,6 +54,8 @@ services:
       TRUST_PROXY: "true"
       # .env.example's LOG_LEVEL is for the Mac (debug); set PC_LOG_LEVEL=debug to dig into an issue
       LOG_LEVEL: ${PC_LOG_LEVEL:-info}
+    ports:
+      - "127.0.0.1:3000:3000"
     depends_on:
       postgres:
         condition: service_healthy

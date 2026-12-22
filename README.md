@@ -2,17 +2,19 @@
 
 A personal job radar for new-grad software roles. It polls the job boards of
 the companies on its list (Greenhouse, Lever, Ashby, SmartRecruiters and
-Workable) plus three public new-grad lists (SimplifyJobs, SpeedyApply,
-Jobright), filters and de-duplicates the results, shows them in a web feed,
+Workable) plus four public new-grad lists (SimplifyJobs, SpeedyApply,
+Jobright, vanshb03), filters and de-duplicates the results, shows them in a web feed,
 and sends one bundled phone push per interval through ntfy. SmartRecruiters
 boards are read for US postings only (up to 2,000 per board), and Workable
 sends no ETag, so its boards are read in full every poll.
 
 The company list looks after itself: companies the lists name are added
-automatically, tiered by an optional AI rater (OpenAI, about $0.0003 a company,
+automatically, tiered by an optional AI rater (OpenAI, about $0.0001 a company,
 at most 200 calls a day), and moved to a new board when theirs breaks.
 
-It runs 24/7 in Docker on a home PC and is reachable only over Tailscale.
+It runs in Docker on the Mac, at http://localhost:3000 there and over Tailscale
+from the phone and other devices. It polls as soon as it starts, so it can be
+stopped whenever it isn't needed.
 
 - Design and behavior: [`docs/SPEC.md`](docs/SPEC.md)
 - Seed companies and tiers: [`docs/SEED.md`](docs/SEED.md)
@@ -51,11 +53,8 @@ pnpm dev                      # API on :3000 (migrations run on start)
 pnpm dev:web                  # web on :5173, proxying /api to :3000
 ```
 
-To use jobvr on the Mac rather than work on it, `pnpm app:up` builds and runs the
-whole app in Docker on http://localhost:3000, on the same database and with the
-scheduler on. After that, stop and start the `jobvr` project in Docker Desktop; run
-`pnpm app:up` again to pick up code changes. Stop `pnpm dev` first: both use port
-3000, and both would poll if the scheduler is on in `.env`.
+This is a separate database from the real one ("Deploy on the Mac" below). Both
+use port 3000, so stop the `jobvr` project in Docker before `pnpm dev`.
 
 The scheduler is off in development (`SCHEDULER_ENABLED=false`); use the
 scripts instead:
@@ -76,23 +75,19 @@ shellcheck on `deploy/backup.sh`, a `docker compose config` check and a Docker
 smoke test. The web app stays on TypeScript 6 while the rest uses 7, because
 typescript-eslint supports TypeScript below 6.1 only.
 
-## Deploy on the Windows PC
+## Deploy on the Mac
 
 One-time setup:
 
-1. Install Docker Desktop (WSL2 backend). Turn on "Start Docker Desktop when you
-   sign in" and disable PC sleep (Settings > System > Power).
+1. Install Docker Desktop.
 2. In the Tailscale admin console, enable MagicDNS and HTTPS certificates, then
    create an auth key (reusable is easiest; tag it if you use ACLs).
-3. Install Tailscale on the Mac and phone, and the ntfy app on the phone.
+3. Install Tailscale and the ntfy app on the phone. The Mac doesn't need the
+   Tailscale app: jobvr runs its own Tailscale node in Docker.
 4. Pick a long random ntfy topic (for example `openssl rand -hex 24`) and
    subscribe to it in the ntfy app.
 
-Then on the PC:
-
-The repo's `.gitattributes` keeps LF line endings on Windows too (a CRLF
-`deploy/backup.sh` fails in bash), so clone it as is and don't change
-`core.autocrlf` for this repo.
+Then:
 
 ```sh
 git clone <repo> jobvr && cd jobvr
@@ -102,27 +97,39 @@ cp .env.example .env
 #   TS_AUTHKEY=tskey-auth-...
 #   NTFY_URL=https://ntfy.sh/<your-random-topic>
 #   PUBLIC_URL=https://jobvr.<your-tailnet>.ts.net
-#   BACKUP_DIR=C:/Users/<you>/OneDrive/jobvr-backups   (optional)
+#   BACKUP_DIR=/Users/<you>/<synced folder>/jobvr-backups   (optional)
 #   OPENAI_API_KEY=sk-...                       (optional: AI tiers for new companies)
-docker compose up -d --build
+pnpm app:up        # docker compose up -d --build
 ```
 
-The app is now at `https://jobvr.<your-tailnet>.ts.net` from any tailnet device.
-On the phone, open it in Safari or Chrome and choose "Add to Home Screen".
-No ports are published on the PC, so nothing is reachable from the LAN.
+The app is now at http://localhost:3000 on the Mac, and at
+`https://jobvr.<your-tailnet>.ts.net` from any tailnet device. On the phone,
+open it in Safari or Chrome and choose "Add to Home Screen". The port is
+published on 127.0.0.1 only, so nothing is reachable from the LAN.
 
-Seed the PC database from the Mac through the tailnet (Postgres is forwarded on
-port 5432 of the `jobvr` node):
+Stop and start the `jobvr` project in Docker Desktop (or `docker compose stop` /
+`docker compose start`). Everything goes with it, its Tailscale node included.
+While it's stopped, or the Mac is asleep, the page doesn't load on other devices
+and no pushes go out.
+
+With `ALLOWED_TAILNET_USERS` set, only those logins can make changes over
+Tailscale. Changes from the Mac's own http://localhost:3000 are allowed too
+(`ALLOW_LOCAL_WRITES` in `docker-compose.yml`).
+
+Run it on one machine only: a second copy would poll and push twice, and two
+copies of the `tsstate` volume fight over the same Tailscale address.
+
+Seed it through the tailnet (Postgres is forwarded on port 5432 of the `jobvr`
+node; this one does need the Mac's Tailscale app connected):
 
 ```sh
 DATABASE_URL=postgres://jobvr:<password>@jobvr.<your-tailnet>.ts.net:5432/jobvr pnpm seed
 ```
 
-Scripts only apply migrations to a local database. Against the PC they first
-check its schema matches your checkout and stop if not ("deploy first"), so
-an undeployed migration never reaches production from the Mac.
+Scripts only apply migrations to a local database. Against the real one they
+first check its schema matches your checkout and stop if not ("deploy first").
 
-Update: `git pull && docker compose up -d --build`.
+Update: `git pull && pnpm app:up`.
 
 The database password is read only when the `pgdata` volume is first created.
 Use letters and digits only: compose puts it into `DATABASE_URL` unescaped, and
@@ -135,13 +142,8 @@ docker compose exec postgres psql -U jobvr -d jobvr -c "ALTER USER jobvr PASSWOR
 docker compose up -d
 ```
 
-### Keep it running unattended
+### Keep it reachable
 
-- **Windows Update reboots**: Docker Desktop only starts once you sign in, so
-  after an overnight reboot nothing runs until you log in. Use Sysinternals
-  [Autologon](https://learn.microsoft.com/sysinternals/downloads/autologon)
-  (it stores the password encrypted) so the PC signs in by itself, and set
-  Windows Update "active hours" around when you use the PC.
 - **Tailscale key expiry**: node keys expire after about 180 days, and then the
   app drops off the tailnet. In the admin console, open Machines → `jobvr` →
   "Disable key expiry", or use a tagged auth key (tagged nodes don't expire;
@@ -185,7 +187,7 @@ update (below). Go back to the latest with
 
 ### Limit Postgres to the Mac
 
-Port 5432 is forwarded to the tailnet so the Mac can seed. It's guarded only by
+Port 5432 is forwarded to the tailnet so the seed script can reach it. It's guarded only by
 the `POSTGRES_PASSWORD`, so by default every device on your tailnet can try it.
 A Tailscale access policy can allow 443 to all your devices and 5432 only to
 the Mac. Tag the node (create the auth key with `tag:jobvr`, which also turns
@@ -210,7 +212,7 @@ to your other devices.
 
 The app logs one line per event, tagged with the part that wrote it
 (`server`, `http`, `scheduler`, `poll`, `notify`, `companies`, `cleanup`,
-`backup`, `poll-check`). On the PC
+`backup`, `poll-check`). In Docker
 they're JSON; in development (`pnpm dev`) and the scripts they're plain text:
 
 ```
@@ -224,11 +226,11 @@ they're JSON; in development (`pnpm dev`) and the scripts they're plain text:
   `debug`: every board on every poll, and why a push didn't go out (not due,
   quiet hours, nothing new).
 - `LOG_LEVEL` sets the level (default `info`; the `poll` and `notify` scripts
-  default to `debug`). On the PC compose sets it from `PC_LOG_LEVEL` (default
-  `info`), so the Mac's `debug` from `.env.example` doesn't carry over.
+  default to `debug`). In Docker, compose sets it from `PC_LOG_LEVEL` (default
+  `info`), so the `debug` from `.env.example` doesn't carry over.
 - Docker keeps at most 50 MB of logs per service (5 files of 10 MB), so the
   disk never fills; older lines roll off.
-- Filter on the PC, for example the failures of the last day:
+- Filter them, for example the failures of the last day:
   `docker compose logs --since 24h app | jq -c 'select(.level == "warn" or .level == "error")'`,
   or one board: `... | jq -c 'select(.module == "poll" and (.msg | contains("Remedy")))'`.
 - Secrets never appear: the ntfy topic URL and OpenAI key aren't logged, and
@@ -240,15 +242,15 @@ they're JSON; in development (`pnpm dev`) and the scripts they're plain text:
 
 The `backup` service writes `jobvr-YYYY-MM-DD-HHMM.dump` at 03:00 Eastern and
 keeps the newest 14. It waits in 5-minute naps against the wall clock (a long
-sleep would stop counting while the PC sleeps or hibernates), so the dump runs
-up to ~5 minutes after 03:00, or soon after the PC wakes if it slept through
-it. If the PC was off at 03:00, it takes one as soon as it starts. Each result is recorded in the database: Settings shows the last
+sleep would stop counting while the Mac sleeps), so the dump runs
+up to ~5 minutes after 03:00, or soon after the Mac wakes if it slept through
+it. If jobvr was stopped at 03:00, it takes one as soon as it starts. Each result is recorded in the database: Settings shows the last
 backup, and a failed backup (or none for 26 hours) sends one push a day until
 it's fixed. Updating `deploy/backup.sh` with `git pull` takes effect from the
 next night without recreating the container.
 
-Backups sit on the PC's own disk unless `BACKUP_DIR` points elsewhere. Set it
-to a synced folder (OneDrive, Dropbox) so a dead disk doesn't take them too.
+Backups sit on the Mac's own disk unless `BACKUP_DIR` points elsewhere. Set it
+to a synced folder (iCloud Drive, Dropbox) so a dead disk doesn't take them too.
 
 Take one now (before an update, say) with:
 
@@ -261,7 +263,7 @@ older version is fine: the app applies any newer migrations when it starts.
 
 ```sh
 docker compose stop app
-# The dumps are in BACKUP_DIR (./backups unless .env sets it), e.g. C:/Users/<you>/OneDrive/jobvr-backups
+# The dumps are in BACKUP_DIR (./backups unless .env sets it)
 docker compose exec -T postgres pg_restore -U jobvr -d jobvr --clean --if-exists < "<BACKUP_DIR>/jobvr-2026-11-13-0300.dump"
 docker compose start app
 ```
