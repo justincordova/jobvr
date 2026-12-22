@@ -41,8 +41,8 @@ describe("createOpenAiTierRater", () => {
     expect((sent.init.headers as Record<string, string>).Authorization).toBe("Bearer sk-test");
     const body = JSON.parse(String(sent.init.body));
     expect(body).toMatchObject({
-      model: "gpt-5-mini",
-      reasoning_effort: "minimal",
+      model: "gpt-6-luna",
+      reasoning_effort: "none",
       max_completion_tokens: 300,
     });
     expect(body.response_format.json_schema.schema.properties.tier.enum).toEqual([

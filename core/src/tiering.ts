@@ -7,7 +7,7 @@ import { ConflictError, NotFoundError } from "./errors";
 import { errorFields, type Logger, silentLogger } from "./logger";
 import { isAutoAdded, mergeCompanyInto } from "./repos/companies";
 
-export const DEFAULT_TIER_MODEL = "gpt-5-mini";
+export const DEFAULT_TIER_MODEL = "gpt-6-luna";
 /** Hard ceiling on AI calls a day, so a bug or a flood of new companies can't run up a bill. */
 export const AUTO_TIER_DAILY_CAP = 200;
 export const AUTO_TIER_PER_RUN = 10;
@@ -68,7 +68,7 @@ const RESPONSE_FORMAT = {
   },
 } as const;
 
-/** Room for minimal reasoning plus the small JSON answer; caps what one rating can cost. */
+/** Room for the small JSON answer; caps what one rating can cost. */
 const MAX_COMPLETION_TOKENS = 300;
 
 const ChatResponse = z.object({
@@ -88,9 +88,8 @@ const Rating = z.strictObject({
 });
 const ApiError = z.object({ error: z.object({ message: z.string() }) });
 
-/** GPT-5 reasoning models think before answering; minimal effort keeps a rating cheap and quick. */
-const takesReasoningEffort = (model: string) =>
-  /^gpt-5(-mini|-nano)?(-\d{4}-\d{2}-\d{2})?$/.test(model);
+/** These models think before answering unless told not to; a rating stays cheap and quick without it. */
+const canSkipReasoning = (model: string) => /^gpt-6(\.\d+)?-(luna|terra)$/.test(model);
 
 /** Rates companies with OpenAI's Chat Completions API (structured output: a tier and a reason). */
 export const createOpenAiTierRater = (options: {
@@ -113,7 +112,7 @@ export const createOpenAiTierRater = (options: {
         },
         body: JSON.stringify({
           model,
-          ...(takesReasoningEffort(model) && { reasoning_effort: "minimal" }),
+          ...(canSkipReasoning(model) && { reasoning_effort: "none" }),
           max_completion_tokens: MAX_COMPLETION_TOKENS,
           response_format: RESPONSE_FORMAT,
           messages: [
