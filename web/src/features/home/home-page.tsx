@@ -174,6 +174,7 @@ export function HomePage() {
             {recent && recent.length > 0 && (
               <Section
                 title="Recently applied"
+                className="max-sm:-order-1"
                 icon={Send}
                 tone="go"
                 aside={
