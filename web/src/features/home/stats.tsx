@@ -10,9 +10,25 @@ import type { Job } from '@/lib/types'
 import type { AppliedStats } from './applied-stats'
 import { tierCounts } from './home-list'
 
-// On phones a cell of one slim strip, a number over its label; a card of its own from sm
+// On phones a slim tinted tile, an icon and number over a label; a full card from sm
 const CARD =
-  'flex min-w-0 flex-col items-center gap-1.5 py-3 transition-[border-color,transform,background-color] duration-150 max-sm:active:bg-raised max-sm:disabled:bg-transparent sm:card sm:min-h-32 sm:items-stretch sm:gap-0 sm:p-4 sm:text-left sm:active:scale-[0.985]'
+  'flex min-w-0 flex-col items-center gap-1.5 rounded-lg py-3 transition-[border-color,transform] duration-150 active:scale-[0.97] sm:card sm:min-h-32 sm:items-stretch sm:gap-0 sm:p-4 sm:text-left sm:active:scale-[0.985]'
+
+type StatTone = 'accent' | 'info' | 'warn' | 'go'
+
+const TINT: Record<StatTone, string> = {
+  accent: 'max-sm:bg-accent/12',
+  info: 'max-sm:bg-[#36a3ee]/14',
+  warn: 'max-sm:bg-[#f0a530]/16',
+  go: 'max-sm:bg-[#10a36f]/13',
+}
+
+const GLYPH: Record<StatTone, string> = {
+  accent: 'text-accent-text',
+  info: 'text-info',
+  warn: 'text-warn',
+  go: 'text-go',
+}
 
 function Head({ icon, tone, label }: { icon: Icon; tone: Tone; label: string }) {
   return (
@@ -23,9 +39,18 @@ function Head({ icon, tone, label }: { icon: Icon; tone: Tone; label: string }) 
   )
 }
 
-function Value({ children }: { children: ReactNode }) {
+function Value({
+  icon: Glyph,
+  tone,
+  children,
+}: {
+  icon: Icon
+  tone: StatTone
+  children: ReactNode
+}) {
   return (
-    <span className="text-lg leading-none font-semibold tracking-[-0.025em] sm:mt-auto sm:pt-3 sm:text-[1.75rem] sm:tracking-[-0.035em]">
+    <span className="flex items-center gap-1.5 text-lg leading-none font-semibold tracking-[-0.025em] sm:mt-auto sm:pt-3 sm:text-[1.75rem] sm:tracking-[-0.035em]">
+      <Glyph aria-hidden weight="fill" className={cn('size-4 sm:hidden', GLYPH[tone])} />
       {children ?? <Skeleton className="h-4.5 w-8 sm:h-7 sm:w-12" />}
     </span>
   )
@@ -55,23 +80,31 @@ export function Stats({
   const week = applied?.weeks.at(-1) ?? []
   const busiest = Math.max(1, ...week.map((d) => d.count))
   return (
-    <div className="grid grid-cols-4 max-sm:card max-sm:divide-x max-sm:divide-line max-sm:overflow-hidden sm:gap-3 lg:gap-4">
+    <div className="grid grid-cols-4 gap-2 sm:gap-3 lg:gap-4">
       <button
         type="button"
         onClick={onNew}
         disabled={!newCount}
-        className={cn(CARD, 'sm:enabled:hover:border-line-strong sm:disabled:active:scale-100')}
+        className={cn(
+          CARD,
+          TINT.accent,
+          'sm:enabled:hover:border-line-strong disabled:active:scale-100 sm:disabled:active:scale-100',
+        )}
       >
         <Head icon={Sparkle} tone="accent" label="New" />
-        <Value>{newCount}</Value>
+        <Value icon={Sparkle} tone="accent">
+          {newCount}
+        </Value>
         <span className={note}>
           {newCount === 0 ? 'You’re all caught up' : 'since your last visit'}
         </span>
       </button>
 
-      <Link to="/jobs" className={cn(CARD, 'sm:hover:border-line-strong')}>
+      <Link to="/jobs" className={cn(CARD, TINT.info, 'sm:hover:border-line-strong')}>
         <Head icon={Briefcase} tone="info" label="Open jobs" />
-        <Value>{open?.length}</Value>
+        <Value icon={Briefcase} tone="info">
+          {open?.length}
+        </Value>
         <span className={cn(note, 'gap-0.5')}>
           {tiers.map((t) => (
             <span
@@ -87,10 +120,12 @@ export function Stats({
       <Link
         to="/jobs"
         search={{ view: 'saved' }}
-        className={cn(CARD, 'sm:hover:border-line-strong')}
+        className={cn(CARD, TINT.warn, 'sm:hover:border-line-strong')}
       >
         <Head icon={Bookmark} tone="warn" label="Saved" />
-        <Value>{savedFailed && !saved ? '–' : saved?.length}</Value>
+        <Value icon={Bookmark} tone="warn">
+          {savedFailed && !saved ? '–' : saved?.length}
+        </Value>
         <span className={note}>
           <span className="truncate">
             {oldest ? `Oldest posted ${relative(oldest.effectiveAt)}` : saved && 'None waiting'}
@@ -101,12 +136,12 @@ export function Stats({
       <Link
         to="/jobs"
         search={{ view: 'applied' }}
-        className={cn(CARD, 'sm:hover:border-line-strong')}
+        className={cn(CARD, TINT.go, 'sm:hover:border-line-strong')}
       >
         <Head icon={Send} tone="go" label="Applied" />
         <span className="flex items-end justify-between gap-3 sm:mt-auto">
           {/* The strip has no room to say "this week", so it counts them all */}
-          <Value>
+          <Value icon={Send} tone="go">
             {applied && (
               <>
                 <span className="sm:hidden">{applied.total}</span>
