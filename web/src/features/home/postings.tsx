@@ -50,9 +50,7 @@ export function Postings() {
                   aria-hidden
                   className={cn(
                     'min-h-[3px] rounded-[3px] transition-colors',
-                    today
-                      ? 'bg-linear-to-t from-accent to-[#c24fb0]'
-                      : 'bg-accent/25 group-hover/day:bg-accent/45',
+                    today ? 'bg-accent' : 'bg-accent/25 group-hover/day:bg-accent/45',
                   )}
                   // The numbers above and the days below take the rest of the height
                   style={{ height: `${(d.count / most) * 70}%` }}

@@ -59,19 +59,11 @@ export function Stats({
         type="button"
         onClick={onNew}
         disabled={!newCount}
-        className={cn(
-          CARD,
-          'relative overflow-hidden border-transparent bg-brand bg-origin-border text-white disabled:active:scale-100',
-        )}
+        className={cn(CARD, 'enabled:hover:border-line-strong disabled:active:scale-100')}
       >
-        <span className="flex items-center gap-2 text-sm font-medium">
-          <span className="grid size-7 place-items-center rounded-md bg-white/20">
-            <Sparkle aria-hidden weight="fill" className="size-[55%]" />
-          </span>
-          New
-        </span>
+        <Head icon={Sparkle} tone="accent" label="New" />
         <Value>{newCount}</Value>
-        <span className="mt-2 text-xs leading-4">
+        <span className={note}>
           {newCount === 0 ? 'You’re all caught up' : 'since your last visit'}
         </span>
       </button>
