@@ -138,9 +138,8 @@ export function HomePage() {
                 counts={Object.fromEntries(tierCounts(from ?? []).map((t) => [t.tier, t.count]))}
                 filters={filters}
                 onFilters={changeFilters}
-                newCount={newCount}
                 onlyNew={showNew}
-                onOnlyNew={setOnlyNew}
+                onAll={() => setOnlyNew(false)}
                 busyId={setState.isPending ? setState.variables?.id : undefined}
                 selected={keys.selected}
                 onFocusRow={keys.focusRow}

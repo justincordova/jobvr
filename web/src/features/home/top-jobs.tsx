@@ -1,11 +1,11 @@
 import { Link } from '@tanstack/react-router'
+import { X } from '@/components/icons'
 import { Skeleton } from '@/components/page'
 import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/segmented'
 import { JobRow } from '@/features/feed/job-row'
 import { TierMenu } from '@/features/feed/tier-menu'
 import { isSessionNew } from '@/features/feed/visit-session'
-import { cn } from '@/lib/cn'
 import { type Job, type TierFilter } from '@/lib/types'
 import { type HomeFilters, type HomeSort, jobsSearch } from './home-list'
 import { ASIDE_LINK } from './section'
@@ -23,9 +23,8 @@ export function TopJobs({
   counts,
   filters,
   onFilters,
-  newCount,
   onlyNew,
-  onOnlyNew,
+  onAll,
   busyId,
   selected,
   onFocusRow,
@@ -39,9 +38,9 @@ export function TopJobs({
   counts: Partial<Record<TierFilter, number>>
   filters: HomeFilters
   onFilters: (next: HomeFilters) => void
-  newCount: number
   onlyNew: boolean
-  onOnlyNew: (on: boolean) => void
+  /** Goes back from only the new ones to every job. */
+  onAll: () => void
   busyId: string | undefined
   selected: string | null
   onFocusRow: (id: string) => void
@@ -50,7 +49,7 @@ export function TopJobs({
 }) {
   const all = !onlyNew && filters.tiers.length === 0
   const clear = () => {
-    onOnlyNew(false)
+    onAll()
     onFilters({ ...filters, tiers: [] })
   }
   return (
@@ -60,37 +59,32 @@ export function TopJobs({
     >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-line p-4">
         <h2 className="text-base font-semibold tracking-[-0.02em]">Top jobs</h2>
-        <div className="order-last flex w-full items-center gap-2 @2xl:order-none @2xl:w-auto">
+        <div className="flex w-full flex-wrap items-center gap-2 @2xl:w-auto">
           <TierMenu
             selected={filters.tiers}
             onChange={(next) => onFilters({ ...filters, tiers: next ?? [] })}
             fallback="all tiers"
             counts={counts}
           />
-          {newCount > 0 && (
+          <Segmented
+            label="Sort"
+            value={filters.sort}
+            options={SORTS}
+            onChange={(sort) => onFilters({ ...filters, sort })}
+          />
+          {/* Turned on from the New card above; here only to say so and turn it off */}
+          {onlyNew && (
             <button
               type="button"
-              aria-pressed={onlyNew}
-              title="Only jobs new since your last visit"
-              onClick={() => onOnlyNew(!onlyNew)}
-              className={cn(
-                'inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-sm font-medium transition-colors pointer-coarse:h-11',
-                onlyNew
-                  ? 'border-accent bg-accent/18 text-accent-text'
-                  : 'border-line text-dim hover:border-line-strong hover:text-fg',
-              )}
+              aria-label="Stop showing only new jobs"
+              onClick={onAll}
+              className="inline-flex h-9 items-center gap-1.5 rounded-md border border-accent bg-accent/18 px-3 text-sm font-medium whitespace-nowrap text-accent-text transition-colors pointer-coarse:h-11"
             >
-              New <span className="font-normal">{newCount}</span>
+              Only new
+              <X className="size-3.5" />
             </button>
           )}
         </div>
-        <Segmented
-          label="Sort"
-          value={filters.sort}
-          options={SORTS}
-          onChange={(sort) => onFilters({ ...filters, sort })}
-          className="ml-auto"
-        />
       </div>
       {!jobs ? (
         <ul aria-hidden>
