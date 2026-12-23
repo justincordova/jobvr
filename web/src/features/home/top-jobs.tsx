@@ -76,7 +76,7 @@ export function TopJobs({
               className={cn(
                 'inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-sm font-medium transition-colors pointer-coarse:h-11',
                 onlyNew
-                  ? 'border-accent/50 bg-accent-soft text-accent-text'
+                  ? 'border-accent bg-accent/18 text-accent-text'
                   : 'border-line text-dim hover:border-line-strong hover:text-fg',
               )}
             >

@@ -45,22 +45,25 @@ export function TierMenu({
           className={cn(
             'inline-flex h-9 items-center gap-2 rounded-md border px-3 text-sm font-medium whitespace-nowrap transition-colors hover:border-line-strong data-[state=open]:border-line-strong pointer-coarse:h-11',
             active
-              ? 'border-accent/50 bg-accent-soft text-accent-text'
+              ? 'border-accent bg-accent/18 text-accent-text hover:border-accent data-[state=open]:border-accent'
               : 'border-line bg-panel text-dim hover:text-fg',
             className,
           )}
         >
+          <Layers className="size-4" weight={active ? 'fill' : 'regular'} />
           {active && !all ? (
             <span className="flex gap-1">
               {selected.map((t) => (
-                <TierBadge key={t} tier={t} />
+                // The badges are see-through: their own ground keeps them off the button's tint
+                <span key={t} className="grid rounded-sm bg-panel">
+                  <TierBadge tier={t} />
+                </span>
               ))}
             </span>
+          ) : all ? (
+            'All tiers'
           ) : (
-            <>
-              <Layers className="size-4" />
-              {all ? 'All tiers' : 'Tiers'}
-            </>
+            'Tiers'
           )}
           <ChevronDown className="ml-auto size-3.5 opacity-70" />
         </button>
