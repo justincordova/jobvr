@@ -2,8 +2,13 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { type Job, TIER_FILTERS, type TierFilter } from '@/lib/types'
 import { homeList, jobsSearch, loadHomeFilters, saveHomeFilters, tierCounts } from './home-list'
 
-const job = (id: string, tier: TierFilter, day: number) =>
-  ({ id, tier, effectiveAt: `2026-12-${String(day).padStart(2, '0')}T12:00:00.000Z` }) as Job
+const job = (id: string, tier: TierFilter, day: number, companyName = id) =>
+  ({
+    id,
+    tier,
+    companyName,
+    effectiveAt: `2026-12-${String(day).padStart(2, '0')}T12:00:00.000Z`,
+  }) as Job
 
 // As the API sends it, best first
 const JOBS = [job('a', 'B', 20), job('b', 'S', 10), job('c', 'S', 18), job('d', 'C', 22)]
@@ -17,6 +22,16 @@ describe('homeList', () => {
   it('sorts by newest, and by tier with the newest first in each', () => {
     expect(ids(homeList(JOBS, { tiers: [], sort: 'newest' }))).toBe('dacb')
     expect(ids(homeList(JOBS, { tiers: [], sort: 'tier' }))).toBe('cbad')
+  })
+
+  it('leads with at most two jobs per company, and still has the rest', () => {
+    const jobs = [
+      ...['a', 'b', 'c', 'd'].map((id) => job(id, 'S', 20, 'Palantir')),
+      job('e', 'A', 20),
+      job('f', 'B', 20),
+    ]
+    expect(ids(homeList(jobs, { tiers: [], sort: 'best' }))).toBe('abefcd')
+    expect(ids(homeList(jobs, { tiers: [], sort: 'tier' }))).toBe('abcdef')
   })
 
   it('shows only the picked tiers', () => {

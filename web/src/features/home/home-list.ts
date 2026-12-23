@@ -13,12 +13,27 @@ export interface HomeFilters {
 const byNewest = (a: Job, b: Job) => b.effectiveAt.localeCompare(a.effectiveAt)
 const rank = (j: Job) => TIER_FILTERS.indexOf(j.tier)
 
+const PER_COMPANY = 2
+
+/** Best first, but past its best two a company waits behind the others: one that posts ten roles at once would fill the list. */
+function spreadCompanies(jobs: Job[]): Job[] {
+  const seen = new Map<string, number>()
+  const first: Job[] = []
+  const rest: Job[] = []
+  for (const j of jobs) {
+    const n = seen.get(j.companyName) ?? 0
+    seen.set(j.companyName, n + 1)
+    ;(n < PER_COMPANY ? first : rest).push(j)
+  }
+  return [...first, ...rest]
+}
+
 /** The jobs to show, from a list that arrives best first. */
 export function homeList(jobs: readonly Job[], { tiers, sort }: HomeFilters): Job[] {
   const picked = tiers.length ? jobs.filter((j) => tiers.includes(j.tier)) : [...jobs]
   if (sort === 'newest') return picked.sort(byNewest)
   if (sort === 'tier') return picked.sort((a, b) => rank(a) - rank(b) || byNewest(a, b))
-  return picked
+  return spreadCompanies(picked)
 }
 
 /** Each tier that has jobs, best first. */
