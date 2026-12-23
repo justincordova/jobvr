@@ -24,6 +24,9 @@ export const SHORTCUTS: { keys: string[]; label: string }[] = [
 
 const VIEW_KEYS: Record<string, View> = { '1': 'feed', '2': 'saved', '3': 'applied', '4': 'hidden' }
 
+/** Puts the cursor in the search box of the list on screen. */
+export const focusSearch = () => document.getElementById(SEARCH_INPUT_ID)?.focus()
+
 // The row's title: a link, or a focusable span when the posting has no usable link
 const rowLink = (id: string) =>
   document.querySelector<HTMLElement>(`[data-job-id="${CSS.escape(id)}"] [data-row-title]`)
@@ -55,12 +58,14 @@ export function useFeedKeys({
   onView,
   onHelp,
   onDetails = () => {},
+  onSearch = focusSearch,
 }: {
   list: Job[]
   onState: (job: Job, state: Job['state']) => void
   onView: (view: View) => void
   onHelp: () => void
   onDetails?: (job: Job) => void
+  onSearch?: () => void
 }) {
   // The id picked, and where it was: if it leaves the list, its successor is selected
   const [picked, setPicked] = useState<{ id: string; index: number } | null>(null)
@@ -81,9 +86,9 @@ export function useFeedKeys({
     }
   }, [current])
 
-  const latest = useRef({ list, index, onState, onView, onHelp, onDetails })
+  const latest = useRef({ list, index, onState, onView, onHelp, onDetails, onSearch })
   useLayoutEffect(() => {
-    latest.current = { list, index, onState, onView, onHelp, onDetails }
+    latest.current = { list, index, onState, onView, onHelp, onDetails, onSearch }
   })
 
   useEffect(() => {
@@ -100,7 +105,7 @@ export function useFeedKeys({
     }
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return
-      const { list, index, onState, onView, onHelp, onDetails } = latest.current
+      const { list, index, onState, onView, onHelp, onDetails, onSearch } = latest.current
       const job = index >= 0 ? list[index] : undefined
       // Caps Lock shouldn't turn the shortcuts off ('?' and '/' have no case)
       const key = e.key.length === 1 ? e.key.toLowerCase() : e.key
@@ -111,7 +116,7 @@ export function useFeedKeys({
       if (key === 'j' || (key === 'ArrowDown' && arrowsFree)) select(index + 1)
       else if (key === 'k' || (key === 'ArrowUp' && arrowsFree)) select(index < 0 ? 0 : index - 1)
       else if (key === '?') onHelp()
-      else if (key === '/') document.getElementById(SEARCH_INPUT_ID)?.focus()
+      else if (key === '/') onSearch()
       else if (key in VIEW_KEYS) onView(VIEW_KEYS[key] as View)
       // Held down, these would fire a burst of changes
       else if (e.repeat && ['a', 's', 'h', 'u'].includes(key)) handled = false

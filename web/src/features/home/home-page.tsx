@@ -4,11 +4,12 @@ import { useCallback, useMemo, useState } from 'react'
 import { Bookmark, Send } from '@/components/icons'
 import { ErrorState, PageHeader } from '@/components/page'
 import { JobDetailsDialog } from '@/features/feed/job-details'
-import { recallSearch } from '@/features/feed/search'
+import { recallSearch, rememberSearch } from '@/features/feed/search'
 import { ShortcutsDialog } from '@/features/feed/shortcuts-dialog'
-import { useFeedKeys } from '@/features/feed/use-feed-keys'
+import { focusSearch, useFeedKeys } from '@/features/feed/use-feed-keys'
 import { useJobActions } from '@/features/feed/use-job-actions'
 import { useVisit } from '@/features/feed/use-visit'
+import { isSessionNew } from '@/features/feed/visit-session'
 import { api, queryKeys, unwrap } from '@/lib/api'
 import { shortAge } from '@/lib/format'
 import type { Job } from '@/lib/types'
@@ -66,13 +67,20 @@ export function HomePage() {
         .sort((a, b) => a.effectiveAt.localeCompare(b.effectiveAt)),
     [saved.data],
   )
+  // What Jobs lists: a row just acted on stays in the cache until the refetch
   const open = useMemo(
-    () => feed.data?.jobs.filter((j) => j.state === 'new' && j.closedAt === null),
+    () => feed.data?.jobs.filter((j) => j.state === 'new' || j.state === 'saved'),
     [feed.data],
   )
+  const openCount = feed.data && open && feed.data.total - (feed.data.jobs.length - open.length)
+  // Best first like the rest. The API names only the first few new ones, but it marks them all
+  const marked = open?.filter((j) => isSessionNew(j.id, j.isNew)) ?? []
+  const fresh = [...marked, ...newJobs.filter((n) => !marked.some((j) => j.id === n.id))]
+  const wholeFeed = feed.data && feed.data.jobs.length >= feed.data.total
+  const freshCount = wholeFeed ? fresh.length : Math.max(newCount, fresh.length)
   // Dealing with the last new one leaves the list on everything
-  const showNew = onlyNew && newCount > 0
-  const from = showNew ? newJobs : open
+  const showNew = onlyNew && fresh.length > 0
+  const from = showNew ? fresh : open?.filter((j) => j.state === 'new')
   const matching = from && homeList(from, filters)
   const list = matching?.slice(0, SHOWN)
 
@@ -91,6 +99,8 @@ export function HomePage() {
     onState: act,
     onView: (view) => void navigate({ to: '/jobs', search: recallSearch(view) }),
     onHelp: () => setHelpOpen(true),
+    // The search box is on Jobs
+    onSearch: () => void navigate({ to: '/jobs', search: recallSearch('feed') }).then(focusSearch),
     onDetails: openDetails,
   })
   // Two lists share the height that one gets
@@ -111,15 +121,18 @@ export function HomePage() {
         })}
       />
       <Stats
-        newCount={feed.data && newCount}
+        newCount={feed.data && freshCount}
         onNew={() => {
           changeFilters({ ...filters, tiers: [] })
           setOnlyNew(true)
         }}
         open={open}
+        openCount={openCount}
+        feedFailed={feed.isError}
         saved={waiting}
         savedFailed={saved.isError}
         applied={stats}
+        appliedFailed={failed}
       />
       {/* The same four columns as the cards above once they're wide enough, three for the list */}
       <div className="@container mt-3 lg:mt-4">
@@ -127,6 +140,7 @@ export function HomePage() {
           <div className="grid min-w-0 @min-[68rem]:col-span-3">
             {feed.isError && !feed.data ? (
               <ErrorState
+                className="mt-0"
                 error={feed.error}
                 onRetry={() => feed.refetch()}
                 retrying={feed.isFetching}
@@ -156,7 +170,13 @@ export function HomePage() {
                 icon={Bookmark}
                 tone="warn"
                 aside={
-                  <Link to="/jobs" search={SAVED} className={ASIDE_LINK}>
+                  <Link
+                    to="/jobs"
+                    search={SAVED}
+                    // All of them, not the filters last used there
+                    onClick={() => rememberSearch('saved', {})}
+                    className={ASIDE_LINK}
+                  >
                     View all
                   </Link>
                 }
@@ -178,7 +198,12 @@ export function HomePage() {
                 icon={Send}
                 tone="go"
                 aside={
-                  <Link to="/jobs" search={{ view: 'applied' }} className={ASIDE_LINK}>
+                  <Link
+                    to="/jobs"
+                    search={{ view: 'applied' }}
+                    onClick={() => rememberSearch('applied', {})}
+                    className={ASIDE_LINK}
+                  >
                     View all
                   </Link>
                 }

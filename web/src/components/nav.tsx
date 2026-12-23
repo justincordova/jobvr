@@ -69,6 +69,8 @@ export function useCurrentPage(): string | undefined {
 
 /** Pressing the page you're on goes back to its top, as in a native app. */
 function toTop(e: MouseEvent) {
+  // Meant for a new tab or window
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
   e.preventDefault()
   const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   window.scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' })

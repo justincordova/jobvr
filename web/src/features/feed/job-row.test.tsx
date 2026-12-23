@@ -88,7 +88,7 @@ describe('JobRow', () => {
     const renderPhoneRow = () => {
       const onState = vi.fn()
       const onDetails = vi.fn()
-      render(
+      const { unmount } = render(
         <ul>
           <JobRow
             job={job()}
@@ -101,7 +101,7 @@ describe('JobRow', () => {
         </ul>,
       )
       const title = screen.getByRole('button', { name: 'Software Engineer, New Grad' })
-      return { onState, onDetails, title }
+      return { onState, onDetails, title, unmount }
     }
 
     const drag = (el: HTMLElement, dx: number, dy = 0) => {
@@ -139,6 +139,15 @@ describe('JobRow', () => {
       expect(onState).not.toHaveBeenCalled()
       vi.advanceTimersByTime(250)
       expect(onState).toHaveBeenCalledWith(expect.anything(), 'hidden')
+    })
+
+    it('still hides when the page is left while the row slides away', () => {
+      vi.useFakeTimers()
+      const { onState, title, unmount } = renderPhoneRow()
+      drag(title, -150)
+      unmount()
+      vi.advanceTimersByTime(1000)
+      expect(onState).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'hidden')
     })
 
     it('does nothing for a short drag or a scroll', () => {

@@ -7,6 +7,7 @@ import { cn } from '@/lib/cn'
 import { relative } from '@/lib/format'
 import { TIER_DOT } from '@/lib/tier-style'
 import type { Job } from '@/lib/types'
+import { rememberSearch } from '@/features/feed/search'
 import type { AppliedStats } from './applied-stats'
 import { tierCounts } from './home-list'
 
@@ -42,38 +43,51 @@ function Head({ icon, tone, label }: { icon: Icon; tone: Tone; label: string }) 
 function Value({
   icon: Glyph,
   tone,
+  failed,
   children,
 }: {
   icon: Icon
   tone: StatTone
+  /** Nothing loaded and nothing on its way. */
+  failed: boolean
   children: ReactNode
 }) {
   return (
     <span className="flex items-center gap-1.5 text-lg leading-none font-semibold tracking-[-0.025em] sm:mt-auto sm:pt-3 sm:text-[1.75rem] sm:tracking-[-0.035em]">
       <Glyph aria-hidden weight="fill" className={cn('size-4 sm:hidden', GLYPH[tone])} />
-      {children ?? <Skeleton className="h-4.5 w-8 sm:h-7 sm:w-12" />}
+      {children ?? (failed ? '–' : <Skeleton className="h-4.5 w-8 sm:h-7 sm:w-12" />)}
     </span>
   )
 }
 
 const note = 'mt-2 flex h-4 items-center text-xs text-faint max-sm:hidden'
 
-/** Where things stand, each card opening the list behind it. */
+/**
+ * Where things stand, each card opening the list behind it: the whole list, not the
+ * filters last used there, or it wouldn't match the number.
+ */
 export function Stats({
   newCount,
   onNew,
   open,
+  openCount,
+  feedFailed,
   saved,
   savedFailed,
   applied,
+  appliedFailed,
 }: {
   newCount: number | undefined
   /** Shows only the new ones in the list below. */
   onNew: () => void
+  /** The loaded ones; `openCount` is all of them. */
   open: Job[] | undefined
+  openCount: number | undefined
+  feedFailed: boolean
   saved: Job[] | undefined
   savedFailed: boolean
   applied: AppliedStats | undefined
+  appliedFailed: boolean
 }) {
   const tiers = tierCounts(open ?? [])
   const oldest = saved?.[0]
@@ -92,18 +106,24 @@ export function Stats({
         )}
       >
         <Head icon={Sparkle} tone="accent" label="New" />
-        <Value icon={Sparkle} tone="accent">
+        <Value icon={Sparkle} tone="accent" failed={feedFailed}>
           {newCount}
         </Value>
         <span className={note}>
-          {newCount === 0 ? 'You’re all caught up' : 'since your last visit'}
+          {newCount === 0
+            ? 'You’re all caught up'
+            : (newCount || !feedFailed) && 'since your last visit'}
         </span>
       </button>
 
-      <Link to="/jobs" className={cn(CARD, TINT.info, 'sm:hover:border-line-strong')}>
+      <Link
+        to="/jobs"
+        onClick={() => rememberSearch('feed', {})}
+        className={cn(CARD, TINT.info, 'sm:hover:border-line-strong')}
+      >
         <Head icon={Briefcase} tone="info" label="Open jobs" />
-        <Value icon={Briefcase} tone="info">
-          {open?.length}
+        <Value icon={Briefcase} tone="info" failed={feedFailed}>
+          {openCount}
         </Value>
         <span className={cn(note, 'gap-0.5')}>
           {tiers.map((t) => (
@@ -120,11 +140,12 @@ export function Stats({
       <Link
         to="/jobs"
         search={{ view: 'saved' }}
+        onClick={() => rememberSearch('saved', {})}
         className={cn(CARD, TINT.warn, 'sm:hover:border-line-strong')}
       >
         <Head icon={Bookmark} tone="warn" label="Saved" />
-        <Value icon={Bookmark} tone="warn">
-          {savedFailed && !saved ? '–' : saved?.length}
+        <Value icon={Bookmark} tone="warn" failed={savedFailed}>
+          {saved?.length}
         </Value>
         <span className={note}>
           <span className="truncate">
@@ -136,12 +157,13 @@ export function Stats({
       <Link
         to="/jobs"
         search={{ view: 'applied' }}
+        onClick={() => rememberSearch('applied', {})}
         className={cn(CARD, TINT.go, 'sm:hover:border-line-strong')}
       >
         <Head icon={Send} tone="go" label="Applied" />
         <span className="flex items-end justify-between gap-3 sm:mt-auto">
           {/* The strip has no room to say "this week", so it counts them all */}
-          <Value icon={Send} tone="go">
+          <Value icon={Send} tone="go" failed={appliedFailed}>
             {applied && (
               <>
                 <span className="sm:hidden">{applied.total}</span>

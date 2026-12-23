@@ -4,6 +4,7 @@ import { Skeleton } from '@/components/page'
 import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/segmented'
 import { JobRow } from '@/features/feed/job-row'
+import { rememberSearch } from '@/features/feed/search'
 import { TierMenu } from '@/features/feed/tier-menu'
 import { isSessionNew } from '@/features/feed/visit-session'
 import { type Job, type TierFilter } from '@/lib/types'
@@ -133,7 +134,13 @@ export function TopJobs({
           <span>
             {jobs.length} of {total}
           </span>
-          <Link to="/jobs" search={jobsSearch(filters)} className={ASIDE_LINK}>
+          <Link
+            to="/jobs"
+            search={jobsSearch(filters)}
+            // These filters, not the ones last used there
+            onClick={() => rememberSearch('feed', jobsSearch(filters))}
+            className={ASIDE_LINK}
+          >
             View all jobs
           </Link>
         </div>

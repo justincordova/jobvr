@@ -45,7 +45,16 @@ export function SwipeRow({
   const drag = useRef<Drag | null>(null)
   const swiped = useRef(false)
   const timer = useRef<number | undefined>(undefined)
-  useEffect(() => () => window.clearTimeout(timer.current), [])
+  // The action of a row on its way out. Leaving the page meanwhile doesn't call it off
+  const leaving = useRef<(() => void) | null>(null)
+  useEffect(
+    () => () => {
+      window.clearTimeout(timer.current)
+      leaving.current?.()
+      leaving.current = null
+    },
+    [],
+  )
 
   // Straight to the DOM: a render per move would drop frames in a long list
   const move = (x: number) => {
@@ -92,6 +101,7 @@ export function SwipeRow({
       d.startX = e.clientX
       swiped.current = true
       window.clearTimeout(timer.current)
+      leaving.current = null
       if (front.current) front.current.style.transition = 'none'
       e.currentTarget.setPointerCapture(e.pointerId)
     }
@@ -119,7 +129,9 @@ export function SwipeRow({
     // Carries on at the speed it was let go
     const ms = Math.min(220, Math.max(90, (width - Math.abs(x)) / Math.max(1, Math.abs(velocity))))
     settle(dir * width, ms)
+    leaving.current = action.run
     timer.current = window.setTimeout(() => {
+      leaving.current = null
       action.run()
       // Still here (the change failed, or was undone): put the row back
       timer.current = window.setTimeout(() => settle(0, 0), 600)

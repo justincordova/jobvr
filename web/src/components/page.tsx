@@ -56,13 +56,20 @@ export function ErrorState({
   error,
   onRetry,
   retrying,
+  className,
 }: {
   error: Error
   onRetry: () => void
   retrying?: boolean
+  className?: string
 }) {
   return (
-    <div className="mt-6 flex animate-rise items-start gap-3 rounded-xl border border-stop/40 bg-stop/5 px-5 py-5 text-sm">
+    <div
+      className={cn(
+        'mt-6 flex animate-rise items-start gap-3 rounded-xl border border-stop/40 bg-stop/5 px-5 py-5 text-sm',
+        className,
+      )}
+    >
       <CloudOff className="mt-0.5 size-4 shrink-0 text-stop" />
       <div>
         <p className="font-medium text-stop">Couldn’t load this page</p>

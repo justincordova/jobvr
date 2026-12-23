@@ -79,7 +79,7 @@ const logsRoute = createRoute({
   component: lazyRouteComponent(() => import('@/features/logs/logs-page'), 'LogsPage'),
 })
 
-const routeTree = rootRoute.addChildren([
+export const routeTree = rootRoute.addChildren([
   homeRoute,
   jobsRoute,
   appliedRoute,
