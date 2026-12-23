@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   countsAsVisit,
-  defaultSort,
   forgetSearches,
   isBlankSearch,
   parseFeedSearch,
@@ -37,15 +36,12 @@ describe('feed search params', () => {
     expect(toJobQuery({ tier: [] })).toEqual({})
   })
 
-  it('keeps the feed at a plain URL and sorts Applied by applied date only', () => {
+  it('keeps the feed at a plain URL and gives Applied no order', () => {
     expect(searchFor('feed', { view: 'feed', tier: ['B'] })).toEqual({ tier: ['B'] })
-    expect(searchFor('applied', { sort: 'best', q: 'stripe' })).toEqual({
+    expect(searchFor('applied', { sort: 'oldest', q: 'stripe' })).toEqual({
       view: 'applied',
       q: 'stripe',
     })
-    expect(defaultSort('applied')).toBe('applied')
-    expect(defaultSort(undefined)).toBe('best')
-    expect(defaultSort('saved')).toBe('newest')
   })
 
   it('keeps filters per view, so the feed’s tiers never narrow Applied', () => {
@@ -70,16 +66,16 @@ describe('feed search params', () => {
     expect(recallSearch('feed')).toEqual({})
   })
 
-  it('drops the applied-date order outside Applied', () => {
-    expect(parseFeedSearch({ sort: 'applied' }).sort).toBeUndefined()
-    expect(parseFeedSearch({ view: 'saved', sort: 'applied' }).sort).toBeUndefined()
-    expect(parseFeedSearch({ view: 'applied', sort: 'applied' }).sort).toBe('applied')
-    expect(parseFeedSearch({ view: 'saved', sort: 'best' }).sort).toBe('best')
+  it('keeps only the oldest-first order, so old links and remembered orders open newest first', () => {
+    expect(parseFeedSearch({ sort: 'best' }).sort).toBeUndefined()
+    expect(parseFeedSearch({ sort: 'newest' }).sort).toBeUndefined()
+    expect(parseFeedSearch({ view: 'saved', sort: 'oldest' }).sort).toBe('oldest')
+    expect(parseFeedSearch({ view: 'applied', sort: 'oldest' }).sort).toBeUndefined()
   })
 
   it('counts the feed as a visit whatever its remembered filters, but not a search', () => {
     expect(countsAsVisit({})).toBe(true)
-    expect(countsAsVisit({ age: '1w', tier: ['B'], sort: 'newest' })).toBe(true)
+    expect(countsAsVisit({ age: '1w', tier: ['B'], sort: 'oldest' })).toBe(true)
     expect(countsAsVisit({ q: 'stripe' })).toBe(false)
     expect(countsAsVisit({ view: 'saved' })).toBe(false)
   })

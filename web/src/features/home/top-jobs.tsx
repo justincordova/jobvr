@@ -2,20 +2,14 @@ import { Link } from '@tanstack/react-router'
 import { X } from '@/components/icons'
 import { Skeleton } from '@/components/page'
 import { Button } from '@/components/ui/button'
-import { Segmented } from '@/components/ui/segmented'
 import { JobRow } from '@/features/feed/job-row'
 import { rememberSearch } from '@/features/feed/search'
+import { SortToggle } from '@/features/feed/sort-toggle'
 import { TierMenu } from '@/features/feed/tier-menu'
 import { isSessionNew } from '@/features/feed/visit-session'
 import { type Job, type TierFilter } from '@/lib/types'
-import { type HomeFilters, type HomeSort, jobsSearch } from './home-list'
+import { type HomeFilters, jobsSearch } from './home-list'
 import { ASIDE_LINK } from './section'
-
-const SORTS: { id: HomeSort; label: string }[] = [
-  { id: 'best', label: 'Best' },
-  { id: 'newest', label: 'Newest' },
-  { id: 'tier', label: 'Tier' },
-]
 
 /** The jobs to apply to next, narrowed by tier and put in order without leaving Home. */
 export function TopJobs({
@@ -49,17 +43,15 @@ export function TopJobs({
   onDetails: (job: Job) => void
 }) {
   const all = !onlyNew && filters.tiers.length === 0
+  const title = filters.sort === 'oldest' ? 'Oldest jobs' : 'Latest jobs'
   const clear = () => {
     onAll()
     onFilters({ ...filters, tiers: [] })
   }
   return (
-    <section
-      aria-label="Top jobs"
-      className="card @container flex min-w-0 flex-col overflow-hidden"
-    >
+    <section aria-label={title} className="card @container flex min-w-0 flex-col overflow-hidden">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-line p-4">
-        <h2 className="text-base font-semibold tracking-[-0.02em]">Top jobs</h2>
+        <h2 className="text-base font-semibold tracking-[-0.02em]">{title}</h2>
         <div className="flex w-full flex-wrap items-center gap-2 @2xl:w-auto">
           <TierMenu
             selected={filters.tiers}
@@ -67,12 +59,7 @@ export function TopJobs({
             fallback="all tiers"
             counts={counts}
           />
-          <Segmented
-            label="Sort"
-            value={filters.sort}
-            options={SORTS}
-            onChange={(sort) => onFilters({ ...filters, sort })}
-          />
+          <SortToggle sort={filters.sort} onChange={(sort) => onFilters({ ...filters, sort })} />
           {/* Turned on from the New card above; here only to say so and turn it off */}
           {onlyNew && (
             <button

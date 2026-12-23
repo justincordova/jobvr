@@ -1,7 +1,7 @@
 import { DAY_MS, type TierFilter } from "./constants";
 
 /**
- * "Best first" feed order: a small points table, so any position can be
+ * Which jobs a push names first: a small points table, so any position can be
  * explained by reading off the job's age, level, tier, and place.
  *
  * | Part       | Points                                                                  |

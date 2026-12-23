@@ -2,7 +2,7 @@ import { TIER_FILTERS, type TierFilter } from '@/lib/types'
 
 export const VIEWS = ['feed', 'saved', 'applied', 'hidden'] as const
 export const AGES = ['1h', 'today', '3d', '1w', 'all'] as const
-export const SORTS = ['best', 'newest', 'applied'] as const
+export const SORTS = ['newest', 'oldest'] as const
 export type View = (typeof VIEWS)[number]
 export type Age = (typeof AGES)[number]
 export type Sort = (typeof SORTS)[number]
@@ -11,14 +11,11 @@ export interface FeedSearch {
   view?: View
   age?: Age
   tier?: TierFilter[]
-  /** Unset: best first in the feed, latest applied first in Applied, else newest first. */
+  /** Unset: newest first, or latest applied first in Applied. */
   sort?: Sort
   /** Text search (title, company, places). */
   q?: string
 }
-
-export const defaultSort = (view: View | undefined): Sort =>
-  (view ?? 'feed') === 'feed' ? 'best' : view === 'applied' ? 'applied' : 'newest'
 
 export function withoutView(s: FeedSearch): FeedSearch {
   const out = { ...s }
@@ -107,13 +104,12 @@ export function parseFeedSearch(raw: Record<string, unknown>): FeedSearch {
     TIER_FILTERS.includes(t as TierFilter),
   )
   const view = oneOf(VIEWS, raw.view)
-  const sort = oneOf(SORTS, raw.sort)
   return {
     view,
     age: oneOf(AGES, raw.age),
     tier: tiers.length ? tiers : undefined,
-    // Only Applied sorts by applied date; elsewhere the Order switch has no such option
-    sort: sort === 'applied' && view !== 'applied' ? undefined : sort,
+    // Newest is the default, and Applied has no order to pick
+    sort: raw.sort === 'oldest' && view !== 'applied' ? 'oldest' : undefined,
     q: typeof raw.q === 'string' && raw.q.trim() ? raw.q.trim().slice(0, 200) : undefined,
   }
 }

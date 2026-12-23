@@ -73,7 +73,7 @@ export function HomePage() {
     [feed.data],
   )
   const openCount = feed.data && open && feed.data.total - (feed.data.jobs.length - open.length)
-  // Best first like the rest. The API names only the first few new ones, but it marks them all
+  // The API names only the first few new ones, but it marks them all
   const marked = open?.filter((j) => isSessionNew(j.id, j.isNew)) ?? []
   const fresh = [...marked, ...newJobs.filter((n) => !marked.some((j) => j.id === n.id))]
   const wholeFeed = feed.data && feed.data.jobs.length >= feed.data.total

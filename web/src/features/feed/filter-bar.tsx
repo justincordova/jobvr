@@ -6,13 +6,9 @@ import { Input } from '@/components/ui/input'
 import { Segmented } from '@/components/ui/segmented'
 import { cn } from '@/lib/cn'
 import { useWide } from '@/lib/use-media'
-import { type Age, DEFAULT_AGE, defaultSort, type FeedSearch, type Sort } from './search'
+import { type Age, DEFAULT_AGE, type FeedSearch } from './search'
+import { SortToggle } from './sort-toggle'
 import { TierMenu } from './tier-menu'
-
-const SORT_OPTIONS: { id: Sort; label: string }[] = [
-  { id: 'best', label: 'Best' },
-  { id: 'newest', label: 'Newest' },
-]
 
 const AGE_OPTIONS: { id: Age; label: string }[] = [
   { id: 'all', label: 'All' },
@@ -114,7 +110,6 @@ export function FilterBar({ search, onChange, total }: FilterBarProps) {
   const [open, setOpen] = useState(false)
   const view = search.view ?? 'feed'
   const age = search.age ?? DEFAULT_AGE
-  const sort = search.sort ?? defaultSort(search.view)
   const fallback = view === 'feed' ? 'tracked tiers' : 'all tiers'
 
   const ages = (
@@ -128,12 +123,10 @@ export function FilterBar({ search, onChange, total }: FilterBarProps) {
   )
   // Applied is always latest application first
   const order = view !== 'applied' && (
-    <Segmented
-      label="Order"
-      value={sort}
-      options={SORT_OPTIONS}
-      onChange={(s) => onChange({ sort: s === defaultSort(search.view) ? undefined : s })}
-      className={cn(!wide && FILL)}
+    <SortToggle
+      sort={search.sort ?? 'newest'}
+      onChange={(s) => onChange({ sort: s === 'newest' ? undefined : s })}
+      className={cn(!wide && 'w-full')}
     />
   )
   const searchField = <SearchField value={search.q} onChange={(q) => onChange({ q })} />
@@ -143,11 +136,7 @@ export function FilterBar({ search, onChange, total }: FilterBarProps) {
       <div className="flex flex-wrap items-center gap-2">
         {searchField}
         {ages}
-        {order && (
-          <span title="Best weighs freshness, a new-grad title, the company's tier and a named place; ties go to the newest">
-            {order}
-          </span>
-        )}
+        {order}
         <TierMenu
           selected={search.tier}
           onChange={(tier) => onChange({ tier })}

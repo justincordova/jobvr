@@ -163,29 +163,16 @@ describe("jobs routes", () => {
     expect(res.data.jobs.map((j) => [j.id, j.duplicateIds])).toEqual([["sj:b", ["sj:c", "sj:a"]]]);
   });
 
-  it("ranks the feed best first by default (new-grad title over a fresher plain one)", async () => {
-    await insertJob(
-      "gh:plain",
-      { effectiveAt: at(1) },
-      {
-        source: "greenhouse",
-        title: "Software Engineer, Payments",
-        category: null,
-      },
-    );
+  it("lists the feed newest first by default, whatever the title, or oldest first", async () => {
     await insertJob("gh:grad", { effectiveAt: at(30) });
-    const best = await body<{ data: { jobs: { id: string; score: number }[] } }>(
-      await client.api.jobs.$get({ query: {} }),
-    );
-    expect(best.data.jobs.map((j) => [j.id, j.score])).toEqual([
-      ["gh:grad", 24 + 20 + 4],
-      ["gh:plain", 30 + 4],
-    ]);
-    // Other views stay newest first
-    const newest = await body<{ data: { jobs: { id: string }[] } }>(
-      await client.api.jobs.$get({ query: { sort: "newest" } }),
-    );
-    expect(newest.data.jobs.map((j) => j.id)).toEqual(["gh:plain", "gh:grad"]);
+    await insertJob("gh:plain", { effectiveAt: at(1), title: "Software Engineer, Payments" });
+    await insertJob("gh:mid", { effectiveAt: at(10), title: "Backend Engineer, New Grad" });
+    const ids = async (query: { sort?: "oldest" }) =>
+      (
+        await body<{ data: { jobs: { id: string }[] } }>(await client.api.jobs.$get({ query }))
+      ).data.jobs.map((j) => j.id);
+    expect(await ids({})).toEqual(["gh:plain", "gh:mid", "gh:grad"]);
+    expect(await ids({ sort: "oldest" })).toEqual(["gh:grad", "gh:mid", "gh:plain"]);
   });
 
   it("searches title, company and places by word prefix, and pages with limit/total", async () => {

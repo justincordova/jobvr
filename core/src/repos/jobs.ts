@@ -12,7 +12,7 @@ import {
   type SourceKind,
 } from "../matching";
 import { normalizeCompanyName, tokenize } from "../normalize";
-import { byRank, rankScore } from "../rank";
+import { rankScore } from "../rank";
 import { easternDate, startOfEasternDay } from "../schedule";
 import { REMOTE_US_LABEL, type Settings } from "../settings";
 import { getAdapter } from "../sources/registry";
@@ -35,8 +35,8 @@ export interface JobQuery {
   /** "entry": only entry-level jobs (see `entryLevel`). */
   level?: "entry";
   /**
-   * "best" (see `rankScore`; the feed's default), "applied" (latest applied
-   * first; the applied view's default) or "newest" (the other views' default).
+   * "newest" (by posting time; the default), "oldest" (the same reversed) or
+   * "applied" (latest applied first; the applied view's default).
    */
   sort?: JobSort;
   /** Text search: every word must appear in the title, company or locations. */
@@ -45,7 +45,7 @@ export interface JobQuery {
   limit?: number;
 }
 
-export const JOB_SORTS = ["best", "newest", "applied"] as const;
+export const JOB_SORTS = ["newest", "oldest", "applied"] as const;
 export type JobSort = (typeof JOB_SORTS)[number];
 
 export interface JobSourceView {
@@ -89,8 +89,6 @@ export type JobWithFlags = JobRecord & {
   matchedLocations: string[];
   /** Other postings of the same role (see `collapseReposts`), newest first. */
   duplicateIds: string[];
-  /** "Best first" points (see `rankScore`). */
-  score: number;
 };
 
 /**
@@ -384,7 +382,7 @@ const VIEW_STATES: Record<JobViewName, JobState[]> = {
   hidden: ["hidden"],
 };
 
-/** "Best first" points for a stored job (see `rankScore`). */
+/** Points for a stored job (see `rankScore`): which ones a push names first. */
 export const scoreJob = (
   j: JobRecord,
   s: Settings,
@@ -408,7 +406,7 @@ export const scoreJob = (
 };
 
 export const defaultJobSort = (view: JobViewName): JobSort =>
-  view === "feed" ? "best" : view === "applied" ? "applied" : "newest";
+  view === "applied" ? "applied" : "newest";
 
 export const listJobs = async (
   db: DbOrTx,
@@ -476,9 +474,8 @@ export const listJobs = async (
     return true;
   });
 
-  const withFlags = (j: JobRecord & { duplicateIds: string[]; score?: number }): JobWithFlags => ({
+  const withFlags = (j: JobRecord & { duplicateIds: string[] }): JobWithFlags => ({
     ...j,
-    score: j.score ?? scoreJob(j, s, kindOf, now),
     isNew: isNew(j),
     entryLevel: entryLevel(j),
     matchedLocations: j.locations.filter((l) => passesLocationRule([l], s)),
@@ -493,20 +490,17 @@ export const listJobs = async (
   }
 
   const sort = query.sort ?? defaultJobSort(view);
-  const scored = collapseReposts(filtered, s).map((j) => ({
-    ...j,
-    score: scoreJob(j, s, kindOf, now),
-  }));
   // Already newest first from the query
-  if (sort === "best") scored.sort(byRank);
+  const rows = collapseReposts(filtered, s);
+  if (sort === "oldest") rows.reverse();
   // Stable, so equal (or missing) dates stay newest first
   else if (sort === "applied") {
-    scored.sort((a, b) => (b.appliedAt?.getTime() ?? 0) - (a.appliedAt?.getTime() ?? 0));
+    rows.sort((a, b) => (b.appliedAt?.getTime() ?? 0) - (a.appliedAt?.getTime() ?? 0));
   }
 
   return {
-    total: scored.length,
-    jobs: scored.slice(0, Math.min(query.limit ?? MAX_JOBS, MAX_JOBS_LIMIT)).map(withFlags),
+    total: rows.length,
+    jobs: rows.slice(0, Math.min(query.limit ?? MAX_JOBS, MAX_JOBS_LIMIT)).map(withFlags),
     lastVisitAt,
     newSinceLastVisit,
     newJobs,

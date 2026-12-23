@@ -21,7 +21,6 @@ const job = (n: number, over: Partial<Job> = {}): Job =>
     state: 'new',
     isNew: false,
     entryLevel: true,
-    score: 100 - n,
     salaryMin: null,
     salaryMax: null,
     salaryRaw: null,

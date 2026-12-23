@@ -44,8 +44,6 @@ export const JobSchema = z
     matchedLocations: z.array(z.string()),
     /** Other postings of the same role (same company, title, and locations); actions apply to all. */
     duplicateIds: z.array(z.string()),
-    /** "Best first" points: freshness, entry level, tier, place (see SPEC). */
-    score: z.number().int(),
     sources: z.array(JobSourceSchema),
   })
   .openapi("Job");
@@ -59,7 +57,7 @@ export const JobListQuery = z.object({
   source: csv(z.string()).openapi({ example: "greenhouse,simplify" }),
   /** `entry`: only jobs flagged entry level. */
   level: z.enum(["entry"]).optional(),
-  /** `best` (feed default), `applied` (latest applied first; applied default) or `newest`. */
+  /** `newest` (default), `oldest`, or `applied` (latest applied first; applied default). */
   sort: z.enum(JOB_SORTS).optional(),
   /** Text search: every word must start a word of the title, company or locations. */
   q: z.string().trim().max(200).optional(),

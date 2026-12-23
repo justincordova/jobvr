@@ -22,6 +22,18 @@ describe('FilterBar', () => {
     expect(ages.map((a) => a.textContent)).toEqual(['All', 'Today', '1h', '3 days', '1 week'])
   })
 
+  it('flips between newest and oldest first with one button', async () => {
+    const onChange = vi.fn()
+    const { rerender } = render(<FilterBar search={{}} onChange={onChange} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Order: newest first' }))
+    expect(onChange).toHaveBeenLastCalledWith({ sort: 'oldest' })
+    rerender(<FilterBar search={{ sort: 'oldest' }} onChange={onChange} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Order: oldest first' }))
+    expect(onChange).toHaveBeenLastCalledWith({ sort: undefined })
+    rerender(<FilterBar search={{ view: 'applied' }} onChange={onChange} />)
+    expect(screen.queryByRole('button', { name: /^Order/ })).toBeNull()
+  })
+
   it('picks tiers from one menu, in tier order, and clears them', async () => {
     const onChange = vi.fn()
     const { rerender } = render(<FilterBar search={{}} onChange={onChange} />)
