@@ -26,7 +26,7 @@ export function withoutView(s: FeedSearch): FeedSearch {
   return out
 }
 
-/** The URL search for a view: the feed is plain `/`; Applied has no order to pick. */
+/** The URL search for a view: the feed is plain `/jobs`; Applied has no order to pick. */
 export function searchFor(view: View, s: FeedSearch): FeedSearch {
   if (view === 'feed') return withoutView(s)
   const out = { ...withoutView(s), view }

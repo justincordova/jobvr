@@ -1,0 +1,62 @@
+import type { FeedSearch } from '@/features/feed/search'
+import { type Job, TIER_FILTERS, type TierFilter } from '@/lib/types'
+
+export const HOME_SORTS = ['best', 'newest', 'tier'] as const
+export type HomeSort = (typeof HOME_SORTS)[number]
+
+export interface HomeFilters {
+  /** None picked is every tier. */
+  tiers: TierFilter[]
+  sort: HomeSort
+}
+
+const byNewest = (a: Job, b: Job) => b.effectiveAt.localeCompare(a.effectiveAt)
+const rank = (j: Job) => TIER_FILTERS.indexOf(j.tier)
+
+/** The jobs to show, from a list that arrives best first. */
+export function homeList(jobs: readonly Job[], { tiers, sort }: HomeFilters): Job[] {
+  const picked = tiers.length ? jobs.filter((j) => tiers.includes(j.tier)) : [...jobs]
+  if (sort === 'newest') return picked.sort(byNewest)
+  if (sort === 'tier') return picked.sort((a, b) => rank(a) - rank(b) || byNewest(a, b))
+  return picked
+}
+
+/** Each tier that has jobs, best first; a picked one stays even once it's empty. */
+export function tierCounts(jobs: readonly Job[], picked: readonly TierFilter[] = []) {
+  return TIER_FILTERS.map((tier) => ({
+    tier,
+    count: jobs.filter((j) => j.tier === tier).length,
+  })).filter((t) => t.count > 0 || picked.includes(t.tier))
+}
+
+/** The same choice on the Jobs page, which has no order by tier. */
+export const jobsSearch = ({ tiers, sort }: HomeFilters): FeedSearch => ({
+  ...(tiers.length > 0 && { tier: tiers }),
+  ...(sort === 'newest' && { sort }),
+})
+
+const KEY = 'jobvr.home'
+
+export function loadHomeFilters(): HomeFilters {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}') as {
+      tiers?: unknown
+      sort?: unknown
+    } | null
+    const tiers = Array.isArray(raw?.tiers) ? raw.tiers : []
+    return {
+      tiers: TIER_FILTERS.filter((t) => tiers.includes(t)),
+      sort: HOME_SORTS.find((s) => s === raw?.sort) ?? 'best',
+    }
+  } catch {
+    return { tiers: [], sort: 'best' }
+  }
+}
+
+export function saveHomeFilters(filters: HomeFilters) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(filters))
+  } catch {
+    // Private mode or full storage: the choice still lasts for this visit
+  }
+}

@@ -1,3 +1,6 @@
-/** Shared by job rows and the feed's column header so they line up. */
+/**
+ * Shared by job rows and the list's column header so they line up. The columns depend on
+ * the room the list has (its `@container`), not the window: Home's list is narrower.
+ */
 export const FEED_GRID =
-  'grid grid-cols-[minmax(0,1fr)] gap-x-3 sm:grid-cols-[3.75rem_minmax(0,1fr)_auto] lg:grid-cols-[3.75rem_minmax(0,2.3fr)_minmax(0,1.3fr)_minmax(0,1.2fr)_9.25rem] lg:gap-x-6'
+  'grid items-center gap-x-3 grid-cols-[2.25rem_minmax(0,1fr)_1.5rem_2.5rem_auto] @5xl:grid-cols-[2.25rem_minmax(0,1fr)_10rem_13rem_1.5rem_2.5rem_8.75rem] @5xl:gap-x-4'

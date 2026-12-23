@@ -63,6 +63,8 @@ export async function unwrap<R extends { json(): Promise<unknown>; status: numbe
 export const queryKeys = {
   jobs: (params: object) => ['jobs', params] as const,
   allJobs: ['jobs'] as const,
+  // Apart from the job lists: saving or hiding a job doesn't change it, so no refetch
+  postings: ['postings'] as const,
   companies: ['companies'] as const,
   settings: ['settings'] as const,
   logs: ['logs'] as const,

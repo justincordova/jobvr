@@ -1,5 +1,6 @@
-import { CloudOff, RotateCw } from 'lucide-react'
-import type { ComponentType, ReactNode } from 'react'
+import type { ReactNode } from 'react'
+import { CloudOff, type Icon, RotateCw } from '@/components/icons'
+import { IconTile, type Tone } from '@/components/icon-tile'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/cn'
 
@@ -15,10 +16,10 @@ export function PageHeader({
   actions?: ReactNode
 }) {
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+    <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
         <div className="flex items-baseline gap-3">
-          <h1 className="text-[1.65rem] leading-none font-semibold tracking-[-0.02em]">{title}</h1>
+          <h1 className="text-[1.625rem] leading-none font-semibold tracking-[-0.03em]">{title}</h1>
           {meta}
         </div>
         {description && <p className="mt-2 text-sm text-dim">{description}</p>}
@@ -29,24 +30,22 @@ export function PageHeader({
 }
 
 export function EmptyState({
-  icon: Icon,
+  icon,
+  tone = 'accent',
   title,
   body,
   action,
 }: {
-  icon?: ComponentType<{ className?: string }>
+  icon?: Icon
+  tone?: Tone
   title: string
   body: ReactNode
   action?: ReactNode
 }) {
   return (
-    <div className="mt-6 flex animate-rise flex-col items-center rounded-xl border border-dashed border-line-strong px-6 py-14 text-center">
-      {Icon && (
-        <span className="mb-4 grid size-10 place-items-center rounded-full bg-raised ring-1 ring-line">
-          <Icon className="size-[1.1rem] text-dim" />
-        </span>
-      )}
-      <p className="text-lg font-semibold tracking-tight">{title}</p>
+    <div className="mt-6 flex animate-rise flex-col items-center px-6 py-16 text-center">
+      {icon && <IconTile icon={icon} tone={tone} className="mb-4 size-11 rounded-xl" />}
+      <p className="text-lg font-semibold tracking-[-0.015em]">{title}</p>
       <p className="mx-auto mt-1.5 max-w-sm text-sm text-dim">{body}</p>
       {action && <div className="mt-5 flex flex-wrap justify-center gap-2">{action}</div>}
     </div>

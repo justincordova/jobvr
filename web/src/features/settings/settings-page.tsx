@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useBlocker } from '@tanstack/react-router'
-import { ChevronDown } from 'lucide-react'
+import { IconTile } from '@/components/icon-tile'
+import { Bell, Briefcase, ChevronDown, Layers, MapPin, SlidersHorizontal } from '@/components/icons'
 import { type ReactNode, useEffect, useId, useState } from 'react'
 import { ErrorState, PageHeader, Skeleton } from '@/components/page'
 import { useToast } from '@/components/toast'
@@ -13,7 +14,7 @@ import { Switch } from '@/components/ui/switch'
 import { api, queryKeys, unwrap } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { relative } from '@/lib/format'
-import { pollStatus } from '@/lib/poll-status'
+import { pollLate, pollStatus } from '@/lib/poll-status'
 import type { Settings, SettingsPayload } from '@/lib/types'
 import { ChipsInput } from './chips-input'
 import { LIMITS, SETTING_LABELS, useDraft } from './draft'
@@ -26,7 +27,7 @@ type SettingsPatch = Parameters<typeof api.api.settings.$patch>[0]['json']
 const GROUPS = [
   {
     id: 'feed',
-    label: 'Feed',
+    label: 'Jobs',
     keys: ['tiersToTrack', 'entryLevelOnly', 'experienceCutoffYears', 'minSalaryUsd'],
   },
   { id: 'places', label: 'Places', keys: ['locations'] },
@@ -87,12 +88,12 @@ function SaveBar({
     <div
       inert={!open}
       className={cn(
-        'fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] transition-[translate,opacity] duration-300 ease-(--ease-out) sm:pb-5',
+        'fixed right-0 bottom-(--dock) left-(--side) z-30 flex justify-center px-3 pb-3 transition-[translate,opacity] duration-300 ease-(--ease-out) sm:pb-5',
         open ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-full opacity-0',
       )}
     >
-      <div className="flex w-full max-w-md items-center gap-3 rounded-xl border border-signal/40 bg-raised/95 py-2 pr-2 pl-4 shadow-2xl shadow-black/50 backdrop-blur-md">
-        <span className="size-2 shrink-0 animate-pulse rounded-full bg-signal" aria-hidden />
+      <div className="flex w-full max-w-md items-center gap-3 rounded-xl border border-line-strong bg-panel py-2 pr-2 pl-4 shadow-xl shadow-black/15">
+        <span className="size-2 shrink-0 rounded-full bg-accent" aria-hidden />
         {/* Only the text is live, and it changes with what's changed, not every keystroke */}
         <p role="status" className="min-w-0 flex-1 text-sm">
           {problem ? (
@@ -131,12 +132,14 @@ function SaveBar({
 }
 
 /** Poll, push and backup at a glance, and anything that's down. */
-function StatusStrip({ payload }: { payload: SettingsPayload }) {
+function StatusStrip({ payload, at }: { payload: SettingsPayload; at: number }) {
   const poll = pollStatus(payload)
   const items: { label: string; tone: 'go' | 'stop' | 'dim'; title?: string }[] = [
     poll.polling
       ? { label: 'Polling now', tone: 'go' }
-      : { label: `Polled ${relative(poll.finishedAt)}`, tone: poll.finishedAt ? 'go' : 'dim' },
+      : pollLate(payload, at)
+        ? { label: `Polled ${relative(poll.finishedAt)}, late`, tone: 'stop' }
+        : { label: `Polled ${relative(poll.finishedAt)}`, tone: poll.finishedAt ? 'go' : 'dim' },
     { label: `Pushed ${relative(payload.lastPushAt)}`, tone: 'dim' },
     payload.backup.problem
       ? { label: 'Backups failing', tone: 'stop', title: payload.backup.problem }
@@ -151,14 +154,14 @@ function StatusStrip({ payload }: { payload: SettingsPayload }) {
     })),
   ]
   return (
-    <ul className="flex flex-wrap gap-2" aria-label="Status">
+    <ul className="flex flex-wrap gap-x-5 gap-y-1.5" aria-label="Status">
       {items.map((it) => (
         <li
           key={it.label}
           title={it.title}
           className={cn(
-            'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[0.7rem]',
-            it.tone === 'stop' ? 'border-stop/40 bg-stop/5 text-stop' : 'border-line text-dim',
+            'inline-flex items-center gap-2 text-sm',
+            it.tone === 'stop' ? 'font-medium text-stop' : 'text-dim',
           )}
         >
           <span
@@ -175,7 +178,7 @@ function StatusStrip({ payload }: { payload: SettingsPayload }) {
   )
 }
 
-/** Desktop: the groups down the side, the one in view lit up; a click glides to it. */
+/** Wide screens: the groups down the side, the one in view lit up; a click glides to it. */
 function SideNav({ dirty, onPick }: { dirty: Set<string>; onPick: (id: string) => void }) {
   const [current, setCurrent] = useState<string>(GROUPS[0].id)
   useEffect(() => {
@@ -202,7 +205,7 @@ function SideNav({ dirty, onPick }: { dirty: Set<string>; onPick: (id: string) =
     <nav
       aria-label="Settings sections"
       // Level with the first card, below the title and status
-      className="sticky top-24 hidden self-start lg:col-start-1 lg:row-start-1 lg:mt-[7.5rem] lg:block"
+      className="sticky top-10 hidden self-start xl:col-start-2 xl:row-start-1 xl:mt-[7.5rem] xl:block"
     >
       <ul className="space-y-0.5 border-l border-line">
         {GROUPS.map((g) => (
@@ -217,14 +220,14 @@ function SideNav({ dirty, onPick }: { dirty: Set<string>; onPick: (id: string) =
               className={cn(
                 '-ml-px flex w-full items-center gap-2 border-l-2 py-1.5 pl-4 text-left text-sm transition-colors duration-200',
                 current === g.id
-                  ? 'border-signal text-paper'
-                  : 'border-transparent text-dim hover:text-paper',
+                  ? 'border-accent font-medium text-fg'
+                  : 'border-transparent text-dim hover:text-fg',
               )}
             >
               {g.label}
               {dirty.has(g.id) && (
                 <>
-                  <span aria-hidden className="size-1.5 rounded-full bg-signal" />
+                  <span aria-hidden className="size-1.5 rounded-full bg-accent" />
                   <span className="sr-only">(unsaved)</span>
                 </>
               )}
@@ -272,7 +275,16 @@ function StoreWindow({ value, onChange }: { value: number; onChange: (n: number)
   )
 }
 
-function SettingsForm({ payload, header }: { payload: SettingsPayload; header: ReactNode }) {
+function SettingsForm({
+  payload,
+  at,
+  header,
+}: {
+  payload: SettingsPayload
+  /** When it was fetched. */
+  at: number
+  header: ReactNode
+}) {
   const qc = useQueryClient()
   const toast = useToast()
   const { draft, set, changed, problems, reset, restore, commit, version, expected, overwrite } =
@@ -326,15 +338,17 @@ function SettingsForm({ payload, header }: { payload: SettingsPayload; header: R
     <>
       <div className={LAYOUT}>
         <SideNav dirty={dirtyGroups} onPick={pick} />
-        <div className="min-w-0 space-y-5 lg:col-start-2 lg:row-start-1">
+        <div className="min-w-0 space-y-5 xl:col-start-1 xl:row-start-1">
           <div>
             {header}
-            <StatusStrip payload={payload} />
+            <StatusStrip payload={payload} at={at} />
           </div>
           <Card
             id="feed"
-            title="Feed"
-            description="Which roles reach your feed and your phone."
+            title="Jobs"
+            icon={Briefcase}
+            tone="info"
+            description="Which roles reach your lists and your phone."
             dirty={dirtyGroups.has('feed')}
           >
             <Field
@@ -386,6 +400,8 @@ function SettingsForm({ payload, header }: { payload: SettingsPayload; header: R
           <Card
             id="places"
             title="Places"
+            icon={MapPin}
+            tone="stop"
             description="Roles in these places rank higher and are the ones pushed."
             dirty={dirtyGroups.has('places')}
           >
@@ -398,6 +414,8 @@ function SettingsForm({ payload, header }: { payload: SettingsPayload; header: R
           <Card
             id="notifications"
             title="Notifications"
+            icon={Bell}
+            tone="warn"
             description={`Last push ${relative(payload.lastPushAt)}.`}
             dirty={dirtyGroups.has('notifications')}
           >
@@ -412,7 +430,7 @@ function SettingsForm({ payload, header }: { payload: SettingsPayload; header: R
             </Field>
             <Field
               label="Only push roles newer than"
-              hint="Older ones still show in the feed."
+              hint="Older ones still show in Jobs."
               htmlFor="maxAge"
               error={problems.maxJobAgeHours}
             >
@@ -440,7 +458,7 @@ function SettingsForm({ payload, header }: { payload: SettingsPayload; header: R
                   onChange={(e) =>
                     set('quietHours', { ...draft.quietHours, start: e.target.value })
                   }
-                  className="w-32 font-mono aria-invalid:border-stop/60"
+                  className="w-32 tabular-nums aria-invalid:border-stop/60"
                 />
                 <span className="text-sm text-dim">to</span>
                 <Input
@@ -450,7 +468,7 @@ function SettingsForm({ payload, header }: { payload: SettingsPayload; header: R
                   aria-describedby={problems.quietHours && 'quietHours-error'}
                   value={draft.quietHours.end}
                   onChange={(e) => set('quietHours', { ...draft.quietHours, end: e.target.value })}
-                  className="w-32 font-mono aria-invalid:border-stop/60"
+                  className="w-32 tabular-nums aria-invalid:border-stop/60"
                 />
               </div>
             </Field>
@@ -459,6 +477,8 @@ function SettingsForm({ payload, header }: { payload: SettingsPayload; header: R
           <Card
             id="sources"
             title="Sources"
+            icon={Layers}
+            tone="go"
             description="Where roles come from. Turning one off keeps the roles it already found."
             dirty={dirtyGroups.has('sources')}
           >
@@ -532,8 +552,8 @@ function SettingsForm({ payload, header }: { payload: SettingsPayload; header: R
             id="advanced"
             aria-labelledby="advanced-title"
             className={cn(
-              'scroll-mt-24 rounded-xl border bg-panel/60 transition-colors duration-300',
-              dirtyGroups.has('advanced') ? 'border-signal/40' : 'border-line',
+              'card scroll-mt-20 lg:scroll-mt-8 transition-colors duration-300',
+              dirtyGroups.has('advanced') && 'border-accent/50',
             )}
           >
             <button
@@ -543,12 +563,13 @@ function SettingsForm({ payload, header }: { payload: SettingsPayload; header: R
               aria-controls="advanced-body"
               className="flex w-full items-center gap-3 rounded-xl px-5 py-4 text-left transition-colors hover:bg-raised/40"
             >
+              <IconTile icon={SlidersHorizontal} tone="neutral" className="size-9 rounded-lg" />
               <span className="flex-1">
                 <span id="advanced-title" className="flex items-center gap-2 font-semibold">
                   Advanced
                   {dirtyGroups.has('advanced') && (
                     <>
-                      <span aria-hidden className="size-1.5 rounded-full bg-signal" />
+                      <span aria-hidden className="size-1.5 rounded-full bg-accent" />
                       <span className="sr-only">(unsaved)</span>
                     </>
                   )}
@@ -581,7 +602,7 @@ function SettingsForm({ payload, header }: { payload: SettingsPayload; header: R
                 </Field>
                 <Field
                   label="Keep roles posted within"
-                  hint="Older roles still open sink down the feed. New-grad board roles stay up to 180 days."
+                  hint="Older roles still open sink down the list. New-grad board roles stay up to 180 days."
                   error={problems.storeWindowDays}
                   errorId="storeWindow-error"
                 >
@@ -715,12 +736,8 @@ function KeywordField({
   )
 }
 
-/**
- * Centered: the settings column sits in the middle of the page, the side nav to
- * its left (balanced by an empty column on wide screens, so the middle is the middle).
- */
-const LAYOUT =
-  'mx-auto grid max-w-[46rem] gap-x-10 lg:max-w-none lg:grid-cols-[10rem_minmax(0,46rem)] lg:justify-center xl:grid-cols-[10rem_minmax(0,46rem)_10rem]'
+/** The settings start where every page does; the side nav, when it fits, is on their right. */
+const LAYOUT = 'grid max-w-[46rem] gap-x-12 xl:max-w-none xl:grid-cols-[minmax(0,46rem)_10rem]'
 
 function SettingsSkeleton() {
   return (
@@ -744,13 +761,13 @@ export function SettingsPage() {
   if (settings.data) {
     return (
       <section className="animate-fade-in">
-        <SettingsForm payload={settings.data} header={HEADER} />
+        <SettingsForm payload={settings.data} at={settings.dataUpdatedAt} header={HEADER} />
       </section>
     )
   }
   return (
     <section className={LAYOUT}>
-      <div className="min-w-0 lg:col-start-2">
+      <div className="min-w-0">
         {HEADER}
         {settings.isError ? (
           <ErrorState

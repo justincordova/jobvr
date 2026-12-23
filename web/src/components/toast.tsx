@@ -1,4 +1,4 @@
-import { CircleAlert, CircleCheck, Info, X } from 'lucide-react'
+import { CircleAlert, CircleCheck, Info, X } from '@/components/icons'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { cn } from '@/lib/cn'
 
@@ -121,7 +121,7 @@ export function Toaster() {
     <ol
       aria-live="polite"
       aria-label="Notifications"
-      className="pointer-events-none fixed inset-x-0 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-[60] in-data-savebar:bottom-[calc(5.5rem+env(safe-area-inset-bottom))] mx-auto flex w-full max-w-sm flex-col px-3 md:bottom-5 md:in-data-savebar:bottom-24"
+      className="pointer-events-none fixed right-0 bottom-[calc(0.75rem+var(--dock))] left-(--side) z-[60] mx-auto flex max-w-md flex-col px-3 in-data-savebar:bottom-[calc(5.25rem+var(--dock))]"
     >
       {list.map((t) => (
         <Toast key={t.id} toast={t} />
@@ -167,7 +167,7 @@ function Toast({ toast: t }: { toast: ToastItem }) {
           onFocus={() => setPaused(true)}
           onBlur={() => setPaused(false)}
           className={cn(
-            'pointer-events-auto relative flex animate-rise items-center gap-2.5 overflow-hidden rounded-xl border bg-raised/95 py-1.5 pr-1.5 pl-3 text-sm shadow-[0_10px_30px_-8px_rgb(0_0_0/0.6)] backdrop-blur-md transition-transform duration-200',
+            'pointer-events-auto relative flex animate-rise items-center gap-2.5 overflow-hidden rounded-xl border bg-panel py-1.5 pr-1.5 pl-3 text-sm shadow-lg shadow-black/15 transition-transform duration-200',
             tone === 'error' ? 'border-stop/35' : 'border-line-strong',
             !open && 'translate-y-1 scale-[0.97]',
           )}
@@ -181,7 +181,7 @@ function Toast({ toast: t }: { toast: ToastItem }) {
                 action.onClick()
                 close(id, false)
               }}
-              className="-my-1 self-stretch rounded-lg px-3 font-medium text-signal transition-colors hover:bg-signal-soft"
+              className="-my-1 self-stretch rounded-lg px-3 font-medium text-accent-text transition-colors hover:bg-accent-soft pointer-coarse:px-4"
             >
               {action.label}
             </button>
@@ -190,14 +190,14 @@ function Toast({ toast: t }: { toast: ToastItem }) {
             type="button"
             onClick={() => close(id)}
             aria-label="Dismiss notification"
-            className="-my-1 grid w-9 place-items-center self-stretch rounded-lg text-faint transition-colors hover:bg-line hover:text-paper"
+            className="-my-1 grid w-9 place-items-center self-stretch rounded-lg text-faint transition-colors hover:bg-line hover:text-fg"
           >
             <X className="size-3.5" />
           </button>
           {action && (
             <span
               aria-hidden
-              className="absolute inset-x-0 bottom-0 h-px origin-left bg-signal/50"
+              className="absolute inset-x-0 bottom-0 h-px origin-left bg-accent/50"
               style={{
                 animation: `toast-timer ${duration}ms linear forwards`,
                 animationPlayState: paused || !open ? 'paused' : 'running',

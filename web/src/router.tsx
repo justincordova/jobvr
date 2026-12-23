@@ -6,26 +6,46 @@ import {
   redirect,
 } from '@tanstack/react-router'
 import { AppShell } from '@/components/app-shell'
-import { FeedPage } from '@/features/feed/feed-page'
-import { parseFeedSearch } from '@/features/feed/search'
+import { JobsPage } from '@/features/feed/jobs-page'
+import { isBlankSearch, parseFeedSearch, recallSearch } from '@/features/feed/search'
+import { HomePage } from '@/features/home/home-page'
 
-// The feed loads first; the other pages load on the way there (preloaded on hover or tap)
+// Home and the lists load first; the other pages load on the way there (preloaded on hover or tap)
 const rootRoute = createRootRoute({ component: AppShell })
 
-const feedRoute = createRoute({
+const homeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
   validateSearch: parseFeedSearch,
-  component: FeedPage,
+  // The lists used to live here; old links and home-screen shortcuts carry a view or filters
+  beforeLoad: ({ search }) => {
+    if (search.view || !isBlankSearch(search))
+      throw redirect({ to: '/jobs', search, replace: true })
+  },
+  component: HomePage,
 })
 
-// Applied was its own page for a while; old links and home-screen shortcuts land on the view
+const jobsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/jobs',
+  validateSearch: parseFeedSearch,
+  // A bare list (a tab, a reload) opens with the filters last used in it
+  beforeLoad: ({ search }) => {
+    const last = recallSearch(search.view ?? 'feed')
+    if (isBlankSearch(search) && !isBlankSearch(last)) {
+      throw redirect({ to: '/jobs', search: last, replace: true })
+    }
+  },
+  component: JobsPage,
+})
+
+// Applied was its own page for a while
 const appliedRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/applied',
   validateSearch: parseFeedSearch,
   beforeLoad: ({ search }) => {
-    throw redirect({ to: '/', search: { ...search, view: 'applied' }, replace: true })
+    throw redirect({ to: '/jobs', search: { ...search, view: 'applied' }, replace: true })
   },
 })
 
@@ -60,7 +80,8 @@ const logsRoute = createRoute({
 })
 
 const routeTree = rootRoute.addChildren([
-  feedRoute,
+  homeRoute,
+  jobsRoute,
   appliedRoute,
   companiesRoute,
   suggestedRoute,

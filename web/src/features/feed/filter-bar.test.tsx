@@ -17,69 +17,73 @@ beforeAll(() => {
 
 describe('FilterBar', () => {
   it('lists ages as All, Today, 1h, 3 days, 1 week', () => {
-    render(<FilterBar search={{}} onChange={vi.fn()} onView={vi.fn()} />)
+    render(<FilterBar search={{}} onChange={vi.fn()} />)
     const ages = within(screen.getByRole('radiogroup', { name: 'Age' })).getAllByRole('radio')
     expect(ages.map((a) => a.textContent)).toEqual(['All', 'Today', '1h', '3 days', '1 week'])
   })
 
-  it('picks tiers from one menu, in tier order, and clears them', async () => {
+  it('picks tiers, in tier order, and clears them', async () => {
     const onChange = vi.fn()
-    const { rerender } = render(<FilterBar search={{}} onChange={onChange} onView={vi.fn()} />)
-    const trigger = screen.getByRole('button', { name: 'Tiers: tracked tiers' })
-    trigger.focus()
-    await userEvent.keyboard('{Enter}')
-    await userEvent.click(await screen.findByRole('menuitemcheckbox', { name: 'Unlisted' }))
+    const { rerender } = render(<FilterBar search={{}} onChange={onChange} />)
+    expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Unlisted' }))
     expect(onChange).toHaveBeenLastCalledWith({ tier: ['Unlisted'] })
 
-    rerender(<FilterBar search={{ tier: ['Unlisted'] }} onChange={onChange} onView={vi.fn()} />)
-    // The menu stays open while picking
-    await userEvent.click(screen.getByRole('menuitemcheckbox', { name: 'B' }))
+    rerender(<FilterBar search={{ tier: ['Unlisted'] }} onChange={onChange} />)
+    expect(screen.getByRole('button', { name: 'Unlisted' })).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(screen.getByRole('button', { name: 'B' }))
     expect(onChange).toHaveBeenLastCalledWith({ tier: ['B', 'Unlisted'] })
-    await userEvent.click(screen.getByRole('menuitem', { name: /Clear/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Clear' }))
     expect(onChange).toHaveBeenLastCalledWith({ tier: undefined })
   })
 
   it('keeps a trailing space when its own trimmed search lands in the URL', () => {
-    const { rerender } = render(<FilterBar search={{}} onChange={vi.fn()} onView={vi.fn()} />)
+    const { rerender } = render(<FilterBar search={{}} onChange={vi.fn()} />)
     const box = screen.getByRole('searchbox')
     fireEvent.change(box, { target: { value: 'software ' } })
-    rerender(<FilterBar search={{ q: 'software' }} onChange={vi.fn()} onView={vi.fn()} />)
+    rerender(<FilterBar search={{ q: 'software' }} onChange={vi.fn()} />)
     expect(box).toHaveValue('software ')
     // Changed elsewhere (Back): the box follows
-    rerender(<FilterBar search={{ q: 'stripe' }} onChange={vi.fn()} onView={vi.fn()} />)
+    rerender(<FilterBar search={{ q: 'stripe' }} onChange={vi.fn()} />)
     expect(box).toHaveValue('stripe')
   })
 
-  it('names the picked tiers on the button', () => {
-    render(
-      <FilterBar
-        search={{ tier: ['B', 'C', 'D', 'Unlisted'] }}
-        onChange={vi.fn()}
-        onView={vi.fn()}
-      />,
-    )
-    expect(screen.getByRole('button', { name: /^Tiers: B, C/ })).toHaveTextContent('B +3')
-  })
-
-  it('puts the order toggle before the tiers', () => {
-    render(<FilterBar search={{}} onChange={vi.fn()} onView={vi.fn()} />)
-    const order = screen.getByRole('radiogroup', { name: 'Order' })
-    const tiers = screen.getByRole('button', { name: /^Tiers/ })
-    expect(order.compareDocumentPosition(tiers) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-  })
-
   it('has no place, source or company filters', () => {
-    render(<FilterBar search={{}} onChange={vi.fn()} onView={vi.fn()} />)
+    render(<FilterBar search={{}} onChange={vi.fn()} />)
     expect(screen.queryByText('Location')).toBeNull()
     expect(screen.queryByText('Source')).toBeNull()
     expect(screen.queryByLabelText('Company')).toBeNull()
+  })
+
+  it('puts the filters behind one button on a phone, saying how many are on', async () => {
+    const wide = window.matchMedia
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }))
+    try {
+      const onChange = vi.fn()
+      render(<FilterBar search={{ age: 'today', tier: ['S'] }} onChange={onChange} total={12} />)
+      expect(screen.queryByRole('radiogroup', { name: 'Age' })).toBeNull()
+      await userEvent.click(screen.getByRole('button', { name: 'Filters, 2 on' }))
+      await userEvent.click(await screen.findByRole('button', { name: 'A' }))
+      expect(onChange).toHaveBeenLastCalledWith({ tier: ['S', 'A'] })
+      // The last one off means none picked, not an empty pick
+      await userEvent.click(screen.getByRole('button', { name: 'S' }))
+      expect(onChange).toHaveBeenLastCalledWith({ tier: undefined })
+      expect(screen.getByRole('button', { name: 'Show 12 jobs' })).toBeInTheDocument()
+    } finally {
+      vi.stubGlobal('matchMedia', wide)
+    }
   })
 
   it('drops a pending search when it unmounts', () => {
     vi.useFakeTimers()
     try {
       const onChange = vi.fn()
-      const { unmount } = render(<FilterBar search={{}} onChange={onChange} onView={vi.fn()} />)
+      const { unmount } = render(<FilterBar search={{}} onChange={onChange} />)
       fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'stripe' } })
       unmount()
       vi.advanceTimersByTime(500)

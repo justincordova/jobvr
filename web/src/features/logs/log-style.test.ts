@@ -42,7 +42,7 @@ describe('highlight', () => {
 
   it('colors a rating by its tier', () => {
     const [letter] = marked('rated Brim Financial B: Fintech credit-card startup')
-    expect(letter).toEqual({ text: 'B', className: 'font-semibold text-go' })
+    expect(letter).toEqual({ text: 'B', className: 'font-semibold text-info' })
   })
 })
 
@@ -50,7 +50,7 @@ describe('milestone', () => {
   it('marks poll starts and ends, amber when boards failed', () => {
     expect(milestone(entry('poll started · 184 targets'))).toContain('border-l-info')
     expect(milestone(entry('poll finished in 14.1 s'))).toContain('border-l-go')
-    expect(milestone(entry('poll finished in 34.3 s', 'warn'))).toContain('border-l-signal')
+    expect(milestone(entry('poll finished in 34.3 s', 'warn'))).toContain('border-l-warn')
     expect(milestone(entry('Jobright · 563 listings'))).toBeNull()
   })
 })

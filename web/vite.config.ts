@@ -29,8 +29,8 @@ export default defineConfig({
         name: 'jobvr',
         short_name: 'jobvr',
         description: 'New-grad SWE roles from your companies, as they post.',
-        theme_color: '#0e1115',
-        background_color: '#0e1115',
+        theme_color: '#0e0e12',
+        background_color: '#0e0e12',
         display: 'standalone',
         id: '/',
         scope: '/',
@@ -39,12 +39,12 @@ export default defineConfig({
         shortcuts: [
           {
             name: 'Saved',
-            url: '/?view=saved',
+            url: '/jobs?view=saved',
             icons: [{ src: '/pwa-192.png', sizes: '192x192' }],
           },
           {
             name: 'Applied',
-            url: '/?view=applied',
+            url: '/jobs?view=applied',
             icons: [{ src: '/pwa-192.png', sizes: '192x192' }],
           },
         ],
@@ -103,6 +103,8 @@ export default defineConfig({
     },
   },
   build: {
+    // Browsers with light-dark(), so the CSS keeps it: a compiled fallback can't follow `.board`
+    cssTarget: ['safari17.5', 'chrome123', 'firefox120'],
     // React + TanStack land around 165 kB gzip; the PWA caches it after the first load
     chunkSizeWarningLimit: 700,
   },

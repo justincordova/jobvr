@@ -5,15 +5,16 @@ import { TIER_BADGE } from '@/lib/tier-style'
 import type { TierFilter } from '@/lib/types'
 
 const badgeVariants = cva(
-  'inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[0.68rem] leading-none font-medium tracking-wide uppercase',
+  'inline-flex items-center gap-1 rounded-sm px-1.5 py-[0.1875rem] text-xs leading-none font-medium whitespace-nowrap',
   {
     variants: {
       tone: {
-        neutral: 'bg-raised text-dim ring-1 ring-line',
-        signal: 'bg-signal-soft text-signal ring-1 ring-signal/30',
-        go: 'bg-go/10 text-go ring-1 ring-go/30',
-        stop: 'bg-stop/10 text-stop ring-1 ring-stop/30',
-        info: 'bg-info/10 text-info ring-1 ring-info/30',
+        neutral: 'bg-raised text-dim',
+        accent: 'bg-accent-soft text-accent-text',
+        warn: 'bg-warn/12 text-warn',
+        go: 'bg-go/12 text-go',
+        stop: 'bg-stop/12 text-stop',
+        info: 'bg-info/12 text-info',
       },
     },
     defaultVariants: { tone: 'neutral' },
@@ -28,18 +29,24 @@ export function Badge({
   return <span className={cn(badgeVariants({ tone }), className)} {...props} />
 }
 
-/** A company's tier, in its own color. */
+/** A company's tier: a letter on its own colour. */
 export function TierBadge({
   tier,
   className,
   ...props
 }: ComponentProps<'span'> & { tier: TierFilter }) {
+  const rated = tier !== 'Unlisted'
   return (
     <span
-      className={cn(badgeVariants(), 'normal-case ring-1', TIER_BADGE[tier], className)}
+      title={rated ? `${tier} tier` : 'Company not rated'}
+      className={cn(
+        'inline-grid size-5 shrink-0 place-items-center rounded-sm text-xs leading-none font-semibold',
+        TIER_BADGE[tier],
+        className,
+      )}
       {...props}
     >
-      {tier}
+      {rated ? tier : <span aria-label="Not rated">–</span>}
     </span>
   )
 }

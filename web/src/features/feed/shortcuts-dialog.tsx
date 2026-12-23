@@ -21,7 +21,7 @@ export function ShortcutsDialog({
                 {s.keys.map((k) => (
                   <kbd
                     key={k}
-                    className="min-w-6 rounded-md border border-line-strong bg-raised px-1.5 py-0.5 text-center font-mono text-xs text-paper shadow-[inset_0_-1px_0_var(--color-line-strong)]"
+                    className="min-w-6 rounded-md border border-line-strong bg-raised px-1.5 py-0.5 text-center font-mono text-xs text-fg shadow-[inset_0_-1px_0_var(--color-line-strong)]"
                   >
                     {k}
                   </kbd>

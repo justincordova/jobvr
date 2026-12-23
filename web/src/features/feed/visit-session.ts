@@ -9,7 +9,6 @@ const session = {
   count: 0,
   ids: new Set<string>(),
   jobs: [] as Job[],
-  dismissed: false,
 }
 
 export function captureFirstResponse(list: JobList): boolean {
@@ -42,7 +41,7 @@ export const sessionNewJobs = (): readonly Job[] => session.jobs
 
 /**
  * An installed app can sit in memory for days: back after this long away, it's a new
- * visit (fresh "new since last visit", banner back), as a cold start would be.
+ * visit (a fresh "new since last visit"), as a cold start would be.
  */
 const NEW_VISIT_AFTER_MS = 30 * 60_000
 let hiddenAt: number | null = null
@@ -57,12 +56,5 @@ export function startNewVisitIfAway(): boolean {
   hiddenAt = null
   if (away < NEW_VISIT_AFTER_MS) return false
   releaseCapture()
-  session.dismissed = false
   return true
-}
-
-/** The banner stays closed for the rest of this visit, across pages. */
-export const bannerDismissed = () => session.dismissed
-export const dismissBanner = () => {
-  session.dismissed = true
 }

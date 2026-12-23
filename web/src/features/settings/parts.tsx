@@ -1,11 +1,12 @@
-import { ChevronDown, Plus, Trash2 } from 'lucide-react'
+import { IconTile, type Tone } from '@/components/icon-tile'
+import { Check, ChevronDown, type Icon, Plus, Trash2 } from '@/components/icons'
 import { type ReactNode, useId, useState } from 'react'
+import { TierBadge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Reveal } from '@/components/ui/reveal'
 import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/cn'
-import { TIER_BADGE, TIER_DOT } from '@/lib/tier-style'
 import { type NamedLocation, TIER_FILTERS, type TierFilter } from '@/lib/types'
 import { ChipsInput } from './chips-input'
 import { numberProblem } from './draft'
@@ -14,12 +15,16 @@ import { numberProblem } from './draft'
 export function Card({
   id,
   title,
+  icon,
+  tone,
   description,
   dirty,
   children,
 }: {
   id: string
   title: string
+  icon: Icon
+  tone: Tone
   description: ReactNode
   dirty: boolean
   children: ReactNode
@@ -29,23 +34,29 @@ export function Card({
       id={id}
       aria-labelledby={`${id}-title`}
       className={cn(
-        'scroll-mt-24 rounded-xl border bg-panel/60 transition-colors duration-300',
-        dirty ? 'border-signal/40' : 'border-line',
+        'card scroll-mt-20 lg:scroll-mt-8 transition-colors duration-300',
+        dirty && 'border-accent/50',
       )}
     >
-      <header className="px-5 pt-4 pb-3">
-        <h2 id={`${id}-title`} className="flex items-center gap-2 font-semibold tracking-tight">
-          {title}
-          <span
-            aria-hidden={!dirty}
-            className={cn(
-              'size-1.5 rounded-full bg-signal transition-[opacity,scale] duration-300',
-              dirty ? 'scale-100 opacity-100' : 'scale-0 opacity-0',
-            )}
-          />
-          {dirty && <span className="sr-only">(unsaved)</span>}
-        </h2>
-        <p className="mt-0.5 text-sm text-dim">{description}</p>
+      <header className="flex items-center gap-3 px-5 py-4">
+        <IconTile icon={icon} tone={tone} className="size-9 rounded-lg" />
+        <div className="min-w-0">
+          <h2
+            id={`${id}-title`}
+            className="flex items-center gap-2 font-semibold tracking-[-0.01em]"
+          >
+            {title}
+            <span
+              aria-hidden={!dirty}
+              className={cn(
+                'size-1.5 rounded-full bg-accent transition-[opacity,scale] duration-300',
+                dirty ? 'scale-100 opacity-100' : 'scale-0 opacity-0',
+              )}
+            />
+            {dirty && <span className="sr-only">(unsaved)</span>}
+          </h2>
+          <p className="mt-0.5 text-sm text-dim">{description}</p>
+        </div>
       </header>
       <div className="divide-y divide-line/70 border-t border-line/70">{children}</div>
     </section>
@@ -152,14 +163,14 @@ export function NumberInput({
         aria-label={label}
         aria-invalid={invalid}
         aria-describedby={invalid ? `${id}-error` : undefined}
-        className="w-20 text-right font-mono tabular-nums aria-invalid:border-stop/60"
+        className="w-20 text-right tabular-nums aria-invalid:border-stop/60"
       />
       <span className="w-14 text-sm text-dim">{suffix}</span>
     </div>
   )
 }
 
-/** Tier toggles, each in its tier's color when on. */
+/** Tier toggles: each tier's letter, with an indigo edge and a check when on. */
 export function TierPicker({
   value,
   onChange,
@@ -183,20 +194,19 @@ export function TierPicker({
             onChange(TIER_FILTERS.filter((x) => next.has(x)))
           }}
           className={cn(
-            'inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-sm ring-1 transition-[color,background-color,box-shadow,scale] duration-200 active:scale-95 pointer-coarse:h-11 pointer-coarse:px-4',
+            'inline-flex h-9 items-center gap-2 rounded-md pr-3 pl-2 text-sm ring-1 ring-inset transition-[color,background-color,box-shadow,scale] duration-150 active:scale-[0.97] pointer-coarse:h-11',
             on.has(t)
-              ? TIER_BADGE[t]
-              : 'text-faint ring-line hover:text-paper hover:ring-line-strong',
+              ? 'bg-accent-soft font-medium text-fg ring-accent'
+              : 'text-dim ring-line-strong hover:bg-raised hover:text-fg',
           )}
         >
-          <span
+          <TierBadge tier={t} aria-hidden />
+          <span className={cn(t !== 'Unlisted' && 'sr-only')}>{t}</span>
+          <Check
             aria-hidden
-            className={cn(
-              'size-1.5 rounded-full transition-colors duration-200',
-              on.has(t) ? TIER_DOT[t] : 'bg-line-strong',
-            )}
+            weight="bold"
+            className={cn('size-3.5 text-accent-text', !on.has(t) && 'invisible')}
           />
-          {t}
         </button>
       ))}
     </div>

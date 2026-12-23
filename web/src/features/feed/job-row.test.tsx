@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Job } from '@/lib/types'
 import { JobRow } from './job-row'
 
@@ -47,7 +47,7 @@ const renderRow = (j: Job, highlighted = false) => {
       <JobRow
         job={j}
         highlighted={highlighted}
-        sourceLabel={(id) => (id === 'greenhouse' ? 'Greenhouse' : id)}
+
         onState={onState}
         busy={false}
       />
@@ -57,35 +57,96 @@ const renderRow = (j: Job, highlighted = false) => {
 }
 
 describe('JobRow', () => {
-  it('shows age, salary, tier, sources, and the entry-level badge', () => {
+  it('shows age, salary, tier, and the entry-level badge', () => {
     renderRow(job(), true)
     expect(screen.getByText('2h')).toBeInTheDocument()
-    expect(screen.getByText('NEW')).toBeInTheDocument()
+    expect(screen.getByText('New')).toBeInTheDocument()
     expect(screen.getByText('$120k–$150k')).toBeInTheDocument()
     expect(screen.getByText('C')).toBeInTheDocument()
-    expect(screen.getByText('Greenhouse · simplify')).toBeInTheDocument()
     expect(screen.getByText('Entry level')).toBeInTheDocument()
     expect(screen.queryByText(/yrs/)).not.toBeInTheDocument()
   })
 
-  it('on a phone, puts the age by the title and the actions on the badge line', () => {
-    vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: false,
-      media: query,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    }))
-    try {
-      renderRow(job())
-      const age = screen.getByText('2h')
-      expect(screen.getByRole('link').parentElement).toContainElement(age)
-      expect(screen.getByText('Entry level').parentElement).toContainElement(
-        screen.getByRole('button', { name: /^Applied:/ }),
-      )
-      expect(screen.queryByText('Greenhouse · simplify')).not.toBeInTheDocument()
-    } finally {
+  describe('on a phone', () => {
+    beforeEach(() => {
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: false,
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }))
+      Element.prototype.setPointerCapture = vi.fn()
+      // jsdom lays nothing out, and a 0 px row would act on any distance
+      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(360)
+    })
+    afterEach(() => {
       vi.unstubAllGlobals()
+      vi.restoreAllMocks()
+      vi.useRealTimers()
+    })
+
+    const renderPhoneRow = () => {
+      const onState = vi.fn()
+      const onDetails = vi.fn()
+      render(
+        <ul>
+          <JobRow
+            job={job()}
+            highlighted={false}
+
+            onState={onState}
+            onDetails={onDetails}
+            busy={false}
+          />
+        </ul>,
+      )
+      const title = screen.getByRole('button', { name: 'Software Engineer, New Grad' })
+      return { onState, onDetails, title }
     }
+
+    const drag = (el: HTMLElement, dx: number, dy = 0) => {
+      const fire = (type: string, x: number, y: number, at: number) => {
+        const e = new MouseEvent(type, { bubbles: true, clientX: x, clientY: y })
+        Object.defineProperty(e, 'timeStamp', { value: at })
+        fireEvent(el, Object.assign(e, { pointerId: 1, pointerType: 'touch', isPrimary: true }))
+      }
+      fire('pointerdown', 180, 200, 0)
+      fire('pointermove', 180 + Math.sign(dx) * 10, 200 + dy / 4, 100)
+      fire('pointermove', 180 + dx, 200 + dy, 600)
+      // Held still before letting go, so distance decides and not speed
+      fire('pointerup', 180 + dx, 200 + dy, 1000)
+    }
+
+    it('opens the details when tapped, with no other buttons in the way', async () => {
+      const { onDetails, title } = renderPhoneRow()
+      expect(screen.getAllByRole('button')).toEqual([title])
+      await userEvent.click(title)
+      expect(onDetails).toHaveBeenCalledWith(expect.objectContaining({ id: 'gh:1' }))
+    })
+
+    it('saves on a swipe right, without opening the job', () => {
+      const { onState, onDetails, title } = renderPhoneRow()
+      drag(title, 150)
+      fireEvent.click(title)
+      expect(onState).toHaveBeenCalledWith(expect.anything(), 'saved')
+      expect(onDetails).not.toHaveBeenCalled()
+    })
+
+    it('hides on a swipe left once the row is off the screen', () => {
+      vi.useFakeTimers()
+      const { onState, title } = renderPhoneRow()
+      drag(title, -150)
+      expect(onState).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(250)
+      expect(onState).toHaveBeenCalledWith(expect.anything(), 'hidden')
+    })
+
+    it('does nothing for a short drag or a scroll', () => {
+      const { onState, title } = renderPhoneRow()
+      drag(title, 50)
+      drag(title, 60, 300)
+      expect(onState).not.toHaveBeenCalled()
+    })
   })
 
   it('leads with the matching location and skips the Unlisted tier', () => {
@@ -124,7 +185,7 @@ describe('JobRow', () => {
 
   it('notes reposts of the same role', () => {
     renderRow(job({ duplicateIds: ['gh:2', 'gh:3'] }))
-    expect(screen.getByText('· 3 postings')).toBeInTheDocument()
+    expect(screen.getByText('3 postings')).toBeInTheDocument()
   })
 
   it('shows the experience a description asks for', () => {
@@ -171,7 +232,7 @@ describe('JobRow', () => {
     const onState = vi.fn()
     render(
       <ul>
-        <JobRow job={job()} highlighted={false} sourceLabel={(id) => id} onState={onState} busy />
+        <JobRow job={job()} highlighted={false} onState={onState} busy />
       </ul>,
     )
     const save = screen.getByRole('button', { name: /^Save:/ })

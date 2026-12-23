@@ -16,7 +16,7 @@ export const SHORTCUTS: { keys: string[]; label: string }[] = [
   { keys: ['s'], label: 'Save or unsave' },
   { keys: ['h'], label: 'Hide or unhide' },
   { keys: ['u'], label: 'Undo the last action' },
-  { keys: ['1', '2', '3', '4'], label: 'Feed, Saved, Applied, Hidden' },
+  { keys: ['1', '2', '3', '4'], label: 'Jobs, Saved, Applied, Hidden' },
   { keys: ['Esc'], label: 'Clear the selection' },
   { keys: ['/'], label: 'Search' },
   { keys: ['?'], label: 'Show these shortcuts' },
@@ -106,7 +106,7 @@ export function useFeedKeys({
       const key = e.key.length === 1 ? e.key.toLowerCase() : e.key
       const control = controlOf(e.target)
       // Arrows belong to a focused radio group or menu; on a row's title they move the selection
-      const arrowsFree = !control || control.matches('[data-job-id] a')
+      const arrowsFree = !control || control.matches('[data-row-title]')
       let handled = true
       if (key === 'j' || (key === 'ArrowDown' && arrowsFree)) select(index + 1)
       else if (key === 'k' || (key === 'ArrowUp' && arrowsFree)) select(index < 0 ? 0 : index - 1)

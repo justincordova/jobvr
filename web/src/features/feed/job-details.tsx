@@ -1,13 +1,15 @@
 import { useQuery } from '@tanstack/react-query'
-import { Bookmark, BookmarkCheck, Check, ExternalLink, Eye, EyeOff, Undo2 } from 'lucide-react'
+import { Bookmark, Check, ExternalLink, Eye, EyeOff, Undo2 } from '@/components/icons'
 import { useState } from 'react'
 import { TierBadge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { api, unwrap } from '@/lib/api'
+import { cn } from '@/lib/cn'
 import { relative, safeHref, salaryRange } from '@/lib/format'
 import type { Job } from '@/lib/types'
 import { noteOpened } from './apply-prompt'
+import { placeSummary } from './job-text'
 
 const TOPIC_LABEL = {
   experience: 'Experience',
@@ -20,9 +22,9 @@ const TOPIC_LABEL = {
 const detailsKey = (id: string) => ['job-details', id] as const
 
 /**
- * The posting without leaving the feed: what it asks for first (years,
+ * The posting without leaving the list: what it asks for first (years,
  * degree, visa, where, pay), then the full text. Opened with the row's
- * Details button or "d".
+ * Details button, "d", or a tap on a phone.
  */
 export function JobDetailsDialog({
   job: current,
@@ -72,22 +74,72 @@ export function JobDetailsDialog({
         title={job.title}
         description={
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="text-paper">{job.companyName}</span>
+            <span className="text-fg">{job.companyName}</span>
             {job.tier !== 'Unlisted' && <TierBadge tier={job.tier} />}
-            <span>{job.locations.slice(0, 3).join(' · ')}</span>
+            <span>{placeSummary(job, 3)}</span>
           </span>
         }
         className="sm:max-w-2xl"
+        footer={
+          // On phones the two that matter sit side by side under the thumb
+          <div className="flex flex-wrap items-center gap-2 max-sm:grid max-sm:grid-cols-2">
+            {href && (
+              <Button variant="primary" asChild>
+                <a
+                  href={href}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={() => noteOpened(job.id)}
+                  onAuxClick={(e) => e.button === 1 && noteOpened(job.id)}
+                >
+                  <ExternalLink /> Open posting
+                </a>
+              </Button>
+            )}
+            {job.state === 'applied' ? (
+              <Button onClick={() => act('new')}>
+                <Undo2 /> Not applied
+              </Button>
+            ) : (
+              <>
+                <Button onClick={() => act('applied')}>
+                  <Check /> Applied
+                </Button>
+                {/* The same choices as the row */}
+                {job.state === 'saved' ? (
+                  <Button variant="ghost" onClick={() => act('new')} className="sm:ml-auto">
+                    <Bookmark weight="fill" className="text-accent-text" /> Unsave
+                  </Button>
+                ) : (
+                  job.state !== 'hidden' && (
+                    <Button variant="ghost" onClick={() => act('saved')} className="sm:ml-auto">
+                      <Bookmark /> Save
+                    </Button>
+                  )
+                )}
+                {job.state === 'hidden' ? (
+                  <Button variant="ghost" onClick={() => act('new')} className="sm:ml-auto">
+                    <Eye /> Unhide
+                  </Button>
+                ) : (
+                  <Button variant="ghost" onClick={() => act('hidden')}>
+                    <EyeOff /> Hide
+                  </Button>
+                )}
+              </>
+            )}
+          </div>
+        }
       >
-        <dl className="mb-4 flex flex-wrap gap-x-5 gap-y-1 font-mono text-xs text-faint">
+        <dl className="mb-4 flex flex-wrap gap-x-5 gap-y-1 text-sm text-dim">
           <div>
             <dt className="sr-only">Posted</dt>
-            <dd>posted {relative(job.effectiveAt)}</dd>
+            <dd>Posted {relative(job.effectiveAt)}</dd>
           </div>
           {pay && (
             <div>
               <dt className="sr-only">Pay</dt>
-              <dd className="text-go">{pay}</dd>
+              <dd className="font-medium text-fg">{pay}</dd>
             </div>
           )}
           <div>
@@ -97,18 +149,12 @@ export function JobDetailsDialog({
         </dl>
         {data?.tierReason && job.tier !== 'Unlisted' && (
           <p className="-mt-2 mb-4 text-xs leading-relaxed text-dim">
-            <span className="font-mono text-faint">Why {job.tier}:</span> {data.tierReason}
+            <span className="font-medium text-fg">Why {job.tier}:</span> {data.tierReason}
           </p>
         )}
 
-        <section
-          aria-labelledby="key-lines"
-          className="rounded-lg border border-line bg-ink/40 p-3.5"
-        >
-          <h3
-            id="key-lines"
-            className="mb-2 font-mono text-[0.68rem] tracking-wider text-faint uppercase"
-          >
+        <section aria-labelledby="key-lines" className="rounded-lg bg-ground p-4">
+          <h3 id="key-lines" className="mb-2.5 text-sm font-semibold">
             Before you apply
           </h3>
           {details.isPending ? (
@@ -127,12 +173,14 @@ export function JobDetailsDialog({
             </p>
           ) : data?.keyLines.length ? (
             <ul className="space-y-2">
-              {data.keyLines.map((l) => (
+              {data.keyLines.map((l, i) => (
                 <li key={l.text} className="grid grid-cols-[5.5rem_1fr] gap-3 text-sm leading-snug">
-                  <span className="pt-0.5 font-mono text-[0.68rem] tracking-wide text-signal uppercase">
+                  <span
+                    className={cn('text-dim', data.keyLines[i - 1]?.topic === l.topic && 'sr-only')}
+                  >
                     {TOPIC_LABEL[l.topic]}
                   </span>
-                  <span className="text-paper">{l.text}</span>
+                  <span className="col-start-2 text-fg">{l.text}</span>
                 </li>
               ))}
             </ul>
@@ -147,63 +195,15 @@ export function JobDetailsDialog({
 
         {data?.description && (
           <details className="group mt-3">
-            <summary className="cursor-pointer rounded-md py-1.5 text-sm text-dim transition-colors select-none hover:text-paper">
+            <summary className="cursor-pointer rounded-md py-1.5 text-sm text-dim transition-colors select-none hover:text-fg">
               Full description
               {data.source && <span className="text-faint"> · {sourceLabel(data.source)}</span>}
             </summary>
-            <div className="mt-2 max-h-[40dvh] overflow-y-auto overscroll-contain rounded-lg border border-line p-3.5 text-sm leading-relaxed whitespace-pre-line text-dim">
+            <div className="mt-2 text-sm leading-relaxed whitespace-pre-line text-dim">
               {data.description}
             </div>
           </details>
         )}
-
-        <div className="mt-5 flex flex-wrap items-center gap-2">
-          {href && (
-            <Button variant="primary" asChild>
-              <a
-                href={href}
-                target="_blank"
-                rel="noreferrer"
-                onClick={() => noteOpened(job.id)}
-                onAuxClick={(e) => e.button === 1 && noteOpened(job.id)}
-              >
-                <ExternalLink /> Open posting
-              </a>
-            </Button>
-          )}
-          {job.state === 'applied' ? (
-            <Button variant="ghost" onClick={() => act('new')}>
-              <Undo2 /> Not applied
-            </Button>
-          ) : (
-            <>
-              <Button onClick={() => act('applied')}>
-                <Check /> Applied
-              </Button>
-              {/* The same choices as the row */}
-              {job.state === 'saved' ? (
-                <Button onClick={() => act('new')}>
-                  <BookmarkCheck className="text-signal" /> Unsave
-                </Button>
-              ) : (
-                job.state !== 'hidden' && (
-                  <Button onClick={() => act('saved')}>
-                    <Bookmark /> Save
-                  </Button>
-                )
-              )}
-              {job.state === 'hidden' ? (
-                <Button variant="ghost" onClick={() => act('new')}>
-                  <Eye /> Unhide
-                </Button>
-              ) : (
-                <Button variant="ghost" onClick={() => act('hidden')}>
-                  <EyeOff /> Hide
-                </Button>
-              )}
-            </>
-          )}
-        </div>
       </DialogContent>
     </Dialog>
   )

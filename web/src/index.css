@@ -1,28 +1,44 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/bricolage-grotesque';
+@import '@fontsource-variable/geist/wght.css';
 @import '@fontsource-variable/jetbrains-mono';
 
-/* "Night desk": ink background, warm paper text, one amber signal for anything new. */
+/* Every color holds its light and dark value; the page follows the device. */
 @theme {
-  --font-sans: 'Bricolage Grotesque Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, 'SFMono-Regular', monospace;
 
-  --color-ink: #0e1115;
-  --color-panel: #141820;
-  --color-raised: #1b2029;
-  --color-line: #272e38;
-  --color-line-strong: #39424f;
-  --color-paper: #ece6d9;
-  --color-dim: #9aa1ab;
-  /* 5.3:1 on ink, 5:1 on panel, 4.6:1 on raised (WCAG AA for small text) */
-  --color-faint: #808893;
-  --color-signal: #f2b33d;
-  --color-signal-ink: #1b1405;
-  --color-signal-soft: #f2b33d1f;
-  --color-go: #79cf96;
-  --color-stop: #ec7565;
-  --color-info: #8fb8ea;
-  --color-plum: #c4a3ec;
+  /* The canvas, the cards on it, and fills on the cards */
+  --color-ground: light-dark(#f5f5f8, #0e0e12);
+  --color-panel: light-dark(#ffffff, #17171c);
+  --color-raised: light-dark(#efeff4, #23232b);
+  --color-line: light-dark(#e5e5ec, #26262f);
+  --color-line-strong: light-dark(#d2d2dc, #3a3a46);
+  --color-fg: light-dark(#1a1a22, #f2f2f6);
+  --color-dim: light-dark(#55555f, #b0b0bc);
+  /* At least 4.5:1 on ground, panel and raised (WCAG AA for small text) */
+  --color-faint: light-dark(#666672, #9090a0);
+
+  /* Indigo: a fill with accent-ink on it, as text or an icon, and as a wash */
+  --color-accent: light-dark(#5b5bd6, #6363df);
+  --color-accent-ink: #ffffff;
+  --color-accent-text: light-dark(#4c49c4, #aba6ff);
+  --color-accent-soft: light-dark(#5b5bd617, #7b78ff29);
+
+  --color-warn: light-dark(#8f5200, #f7bd62);
+  --color-go: light-dark(#0b7048, #5fd3a0);
+  --color-stop: light-dark(#c02a34, #ff8f8f);
+  --color-info: light-dark(#0a65ad, #7cc0ff);
+  --color-plum: light-dark(#8a3fb5, #d9a2f7);
+
+  --radius-sm: 0.3125rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.625rem;
+  --radius-xl: 0.875rem;
+  --radius-2xl: 1.25rem;
+
+  /* Cards lift off a light canvas; on a dark one their lighter fill does it */
+  --shadow-card:
+    0 1px 2px light-dark(#1a1a2a0d, #0000), 0 4px 16px -6px light-dark(#1a1a2a12, #0000);
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in: cubic-bezier(0.55, 0, 1, 0.45);
@@ -101,35 +117,65 @@
   }
 }
 
+/* The brand's own indigo to pink, for the logo and the one or two places that lead */
+@utility bg-brand {
+  background-image: linear-gradient(135deg, #4f51d8 0%, #7d4fd6 50%, #cf4a9d 100%);
+}
+
+/* A panel on the canvas */
+@utility card {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-xl);
+  background-color: var(--color-panel);
+  box-shadow: var(--shadow-card);
+}
+
 @layer base {
+  :root {
+    /* What the app's own bars take up: tabs along the bottom on small screens, a sidebar from lg */
+    --dock: calc(3.75rem + env(safe-area-inset-bottom, 0px));
+    --side: 0px;
+    @media (width >= 64rem) {
+      --dock: env(safe-area-inset-bottom, 0px);
+      --side: 14.5rem;
+      &[data-sidebar='mini'] {
+        --side: 4.25rem;
+      }
+    }
+  }
   html {
-    color-scheme: dark;
-    background: var(--color-ink);
+    color-scheme: light dark;
+    background: var(--color-ground);
     -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
     scrollbar-gutter: stable;
   }
   body {
-    @apply bg-ink font-sans text-paper antialiased;
-    font-optical-sizing: auto;
-    background-image: radial-gradient(
-      ellipse 80% 50% at 50% -10%,
-      color-mix(in oklab, var(--color-signal) 7%, transparent),
-      transparent 70%
-    );
-    background-attachment: fixed;
+    @apply bg-ground font-sans text-fg antialiased;
     min-height: 100dvh;
   }
   ::selection {
-    background: var(--color-signal);
-    color: var(--color-signal-ink);
+    background: var(--color-accent);
+    color: var(--color-accent-ink);
   }
   :focus-visible {
-    outline: 2px solid var(--color-signal);
+    outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }
   button:not(:disabled),
   [role='button']:not(:disabled) {
     cursor: pointer;
+  }
+  a,
+  button,
+  summary,
+  [role='button'] {
+    touch-action: manipulation;
+  }
+  button,
+  [role='button'] {
+    -webkit-user-select: none;
+    user-select: none;
   }
 
   /* Shared-element moves (list removals) use the View Transitions API */

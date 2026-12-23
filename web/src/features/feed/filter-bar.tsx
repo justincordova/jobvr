@@ -1,27 +1,14 @@
-import { ChevronDown, Layers, Search, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+import { Search, SlidersHorizontal, X } from '@/components/icons'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { TierBadge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Segmented } from '@/components/ui/segmented'
 import { cn } from '@/lib/cn'
-import { TIER_DOT } from '@/lib/tier-style'
 import { TIER_FILTERS, type TierFilter } from '@/lib/types'
-import { type Age, DEFAULT_AGE, defaultSort, type FeedSearch, type Sort, type View } from './search'
-
-const VIEW_OPTIONS: { id: View; label: string }[] = [
-  { id: 'feed', label: 'Feed' },
-  { id: 'saved', label: 'Saved' },
-  { id: 'applied', label: 'Applied' },
-  { id: 'hidden', label: 'Hidden' },
-]
+import { useWide } from '@/lib/use-media'
+import { type Age, DEFAULT_AGE, defaultSort, type FeedSearch, type Sort } from './search'
 
 const SORT_OPTIONS: { id: Sort; label: string }[] = [
   { id: 'best', label: 'Best' },
@@ -67,7 +54,7 @@ function SearchField({
   // Leaving the page mid-pause must not navigate back to the search
   useEffect(() => () => window.clearTimeout(timer.current), [])
   return (
-    <div className="relative order-first w-full sm:order-none sm:ml-auto sm:w-56">
+    <div className="relative min-w-0 flex-1 sm:max-w-72">
       <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint" />
       <Input
         id={SEARCH_INPUT_ID}
@@ -88,7 +75,7 @@ function SearchField({
             e.currentTarget.blur()
           }
         }}
-        className="h-[2.15rem] pr-8 pl-9 pointer-coarse:h-11 [&::-webkit-search-cancel-button]:hidden"
+        className="h-9 pr-8 pl-9 pointer-coarse:h-11 [&::-webkit-search-cancel-button]:hidden"
       />
       {!text && (
         <kbd className="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 rounded border border-line px-1 font-mono text-[0.65rem] text-faint pointer-fine:block">
@@ -103,7 +90,7 @@ function SearchField({
             setText('')
             commit('', 0)
           }}
-          className="absolute top-1/2 right-1.5 grid size-6 -translate-y-1/2 place-items-center rounded text-faint transition-colors after:absolute after:-inset-2 hover:text-paper"
+          className="absolute top-1/2 right-1.5 grid size-6 -translate-y-1/2 place-items-center rounded text-faint transition-colors after:absolute after:-inset-2 hover:text-fg"
         >
           <X className="size-3.5" />
         </button>
@@ -112,113 +99,190 @@ function SearchField({
   )
 }
 
-/** "B, C" for two, "B +3" for more. */
-const tierSummary = (tiers: TierFilter[]) =>
-  tiers.length <= 2 ? tiers.join(', ') : `${tiers[0]} +${tiers.length - 1}`
-
-/**
- * One button that opens a checklist of tiers (like GitHub's or Linear's
- * filter menus). None picked means the default: your tracked tiers in the
- * feed, every tier elsewhere.
- */
-function TierMenu({
-  selected,
+/** Every tier on show; none picked shows them all (your tracked ones, in Jobs). */
+function TierToggles({
+  selected = [],
   onChange,
-  fallback,
+  compact = false,
 }: {
   selected: TierFilter[] | undefined
   onChange: (next: TierFilter[] | undefined) => void
-  fallback: string
+  /** Letters in a row; the phone's sheet has them as big as a thumb. */
+  compact?: boolean
 }) {
-  const on = new Set(selected ?? [])
-  const toggle = (t: TierFilter, checked: boolean) => {
-    const next = new Set(on)
-    if (checked) next.add(t)
-    else next.delete(t)
-    onChange(next.size ? TIER_FILTERS.filter((x) => next.has(x)) : undefined)
-  }
-  const active = on.size > 0
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          aria-label={active ? `Tiers: ${[...on].join(', ')}` : `Tiers: ${fallback}`}
-          className={cn(
-            'inline-flex h-[2.15rem] items-center gap-1.5 rounded-lg border px-3 text-sm whitespace-nowrap transition-colors duration-200 pointer-coarse:h-11 data-[state=open]:bg-raised',
-            active
-              ? 'border-signal/50 bg-signal-soft text-signal'
-              : 'border-line bg-panel text-dim hover:text-paper',
-          )}
-        >
-          <Layers className="size-4" />
-          {active ? tierSummary(TIER_FILTERS.filter((t) => on.has(t))) : 'Tiers'}
-          <ChevronDown className="size-3.5 opacity-70" />
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="min-w-52">
-        <DropdownMenuLabel>Show tiers</DropdownMenuLabel>
-        {TIER_FILTERS.map((t) => (
-          <DropdownMenuCheckboxItem
+    <div
+      role="group"
+      aria-label="Tiers"
+      className={compact ? 'flex gap-1' : 'grid grid-cols-3 gap-2'}
+    >
+      {TIER_FILTERS.map((t) => {
+        const on = selected.includes(t)
+        return (
+          <button
             key={t}
-            checked={on.has(t)}
-            onCheckedChange={(checked) => toggle(t, checked === true)}
+            type="button"
+            aria-pressed={on}
+            title={compact ? (t === 'Unlisted' ? 'Not rated' : `${t} tier`) : undefined}
+            onClick={() => {
+              const next = TIER_FILTERS.filter((x) => (x === t ? !on : selected.includes(x)))
+              onChange(next.length ? next : undefined)
+            }}
+            className={cn(
+              'flex items-center justify-center gap-2 border text-sm transition-colors',
+              compact
+                ? 'h-9 rounded-md px-[0.3125rem] pointer-coarse:h-11 pointer-coarse:px-2.5'
+                : 'h-12 rounded-lg',
+              on
+                ? 'border-accent bg-accent-soft font-medium text-fg'
+                : cn(
+                    'text-dim hover:bg-raised',
+                    compact ? 'border-transparent' : 'border-line-strong',
+                  ),
+            )}
           >
-            <span aria-hidden className={cn('size-2 rounded-full', TIER_DOT[t])} />
-            {t}
-          </DropdownMenuCheckboxItem>
-        ))}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          disabled={!active}
-          onSelect={() => onChange(undefined)}
-          className="text-dim"
-        >
-          <X /> Clear: show {fallback}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+            <TierBadge tier={t} aria-hidden className={cn(compact && 'size-6')} />
+            <span className={cn((compact || t !== 'Unlisted') && 'sr-only')}>{t}</span>
+          </button>
+        )
+      })}
+    </div>
   )
 }
 
 interface FilterBarProps {
   search: FeedSearch
   onChange: (next: Partial<FeedSearch>) => void
-  onView: (view: View) => void
+  /** How many jobs match, for the sheet's button. */
+  total?: number
 }
 
-/** One compact row: view, age, order (not on Applied), tiers, search. Places, sources and companies are for search. */
-export function FilterBar({ search, onChange, onView }: FilterBarProps) {
+/**
+ * Search, age, order (not in Applied) and tiers: one row on wide screens, search and a
+ * Filters sheet on phones. Places, sources and companies are for search.
+ */
+export function FilterBar({ search, onChange, total }: FilterBarProps) {
+  const wide = useWide()
+  const [open, setOpen] = useState(false)
   const view = search.view ?? 'feed'
   const age = search.age ?? DEFAULT_AGE
   const sort = search.sort ?? defaultSort(search.view)
+  const fallback = view === 'feed' ? 'tracked tiers' : 'all tiers'
 
+  const ages = (
+    <Segmented
+      label="Age"
+      value={age}
+      options={AGE_OPTIONS}
+      onChange={(a) => onChange({ age: a === DEFAULT_AGE ? undefined : a })}
+      className={cn(!wide && FILL)}
+    />
+  )
+  // Applied is always latest application first
+  const order = view !== 'applied' && (
+    <Segmented
+      label="Order"
+      value={sort}
+      options={SORT_OPTIONS}
+      onChange={(s) => onChange({ sort: s === defaultSort(search.view) ? undefined : s })}
+      className={cn(!wide && FILL)}
+    />
+  )
+  const searchField = <SearchField value={search.q} onChange={(q) => onChange({ q })} />
+
+  if (wide) {
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        {searchField}
+        {ages}
+        {order && (
+          <span title="Best weighs freshness, a new-grad title, the company's tier and a named place; ties go to the newest">
+            {order}
+          </span>
+        )}
+        <TierToggles compact selected={search.tier} onChange={(tier) => onChange({ tier })} />
+        {search.tier && (
+          <Button size="sm" variant="ghost" onClick={() => onChange({ tier: undefined })}>
+            <X /> Clear
+          </Button>
+        )}
+      </div>
+    )
+  }
+
+  const active = [age !== DEFAULT_AGE, search.sort !== undefined, search.tier?.length].filter(
+    Boolean,
+  ).length
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <Segmented label="View" value={view} options={VIEW_OPTIONS} onChange={onView} />
-      <Segmented
-        label="Age"
-        value={age}
-        options={AGE_OPTIONS}
-        onChange={(a) => onChange({ age: a === DEFAULT_AGE ? undefined : a })}
-      />
-      {/* Applied is always latest application first */}
-      {view !== 'applied' && (
-        <span title="Best weighs freshness, a new-grad title, the company's tier and a named place; ties go to the newest">
-          <Segmented
-            label="Order"
-            value={sort}
-            options={SORT_OPTIONS}
-            onChange={(s) => onChange({ sort: s === defaultSort(search.view) ? undefined : s })}
-          />
-        </span>
-      )}
-      <TierMenu
-        selected={search.tier}
-        onChange={(tier) => onChange({ tier })}
-        fallback={view === 'feed' ? 'tracked tiers' : 'all tiers'}
-      />
-      <SearchField value={search.q} onChange={(q) => onChange({ q })} />
+    <div className="flex items-center gap-2">
+      {searchField}
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label={active ? `Filters, ${active} on` : 'Filters'}
+        onClick={() => setOpen(true)}
+        className="inline-flex h-11 shrink-0 items-center gap-2 rounded-md border border-line-strong bg-panel px-3.5 text-sm font-medium transition-colors active:bg-raised"
+      >
+        <SlidersHorizontal className="size-4 text-dim" />
+        Filters
+        {active > 0 && (
+          <span className="grid size-5 place-items-center rounded-full bg-accent text-xs leading-none font-semibold text-accent-ink">
+            {active}
+          </span>
+        )}
+      </button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent
+          title="Filters"
+          footer={
+            <div className="flex gap-2">
+              <Button
+                variant="ghost"
+                disabled={active === 0}
+                onClick={() => onChange({ age: undefined, sort: undefined, tier: undefined })}
+              >
+                Reset
+              </Button>
+              <Button variant="primary" className="flex-1" onClick={() => setOpen(false)}>
+                {total === undefined
+                  ? 'Show jobs'
+                  : `Show ${total} ${total === 1 ? 'job' : 'jobs'}`}
+              </Button>
+            </div>
+          }
+        >
+          <div className="space-y-5">
+            <SheetGroup title="Posted">{ages}</SheetGroup>
+            {order && <SheetGroup title="Order">{order}</SheetGroup>}
+            <SheetGroup title="Tiers" note={`None picked shows ${fallback}.`}>
+              <TierToggles selected={search.tier} onChange={(tier) => onChange({ tier })} />
+            </SheetGroup>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}
+
+const FILL = 'flex [&>button]:flex-1 [&>button]:px-1'
+
+function SheetGroup({
+  title,
+  note,
+  children,
+}: {
+  title: string
+  note?: string
+  children: ReactNode
+}) {
+  return (
+    <div>
+      <p className="mb-2 flex items-baseline justify-between gap-3 text-sm font-semibold">
+        {title}
+        {note && <span className="text-xs font-normal text-faint">{note}</span>}
+      </p>
+      {children}
     </div>
   )
 }

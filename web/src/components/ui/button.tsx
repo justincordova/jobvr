@@ -1,5 +1,5 @@
 import { cva, type VariantProps } from 'class-variance-authority'
-import { LoaderCircle } from 'lucide-react'
+import { LoaderCircle } from '@/components/icons'
 import { Slot } from 'radix-ui'
 import type { ComponentProps } from 'react'
 import { cn } from '@/lib/cn'
@@ -9,12 +9,11 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        primary: 'bg-signal text-signal-ink hover:bg-signal/90',
-        secondary:
-          'border border-line-strong bg-raised text-paper hover:border-faint hover:bg-line',
-        ghost: 'text-dim hover:bg-raised hover:text-paper',
+        primary: 'bg-accent font-semibold text-accent-ink hover:bg-accent/85',
+        secondary: 'border border-line-strong bg-panel text-fg hover:border-faint hover:bg-raised',
+        ghost: 'text-dim hover:bg-raised hover:text-fg',
         danger: 'border border-stop/40 text-stop hover:bg-stop/10',
-        link: 'text-signal underline-offset-4 hover:underline active:scale-100',
+        link: 'text-accent-text underline-offset-4 hover:underline active:scale-100',
       },
       size: {
         // Touch screens get 44px targets; mouse users keep the dense sizes

@@ -46,11 +46,11 @@ export function Segmented<T extends string>({
       role="radiogroup"
       aria-label={label}
       onKeyDown={onKeyDown}
-      className={cn('relative inline-flex rounded-lg border border-line bg-panel p-0.5', className)}
+      className={cn('relative inline-flex rounded-lg bg-raised p-0.5', className)}
     >
       <span
         aria-hidden
-        className="absolute inset-y-0.5 left-0 rounded-md bg-raised shadow-sm ring-1 ring-line-strong"
+        className="absolute inset-y-0.5 left-0 rounded-md bg-[light-dark(#fff,#3b3b47)] shadow-sm shadow-black/10"
         style={style}
       />
       {options.map((o) => (
@@ -63,7 +63,7 @@ export function Segmented<T extends string>({
           onClick={() => onChange(o.id)}
           className={cn(
             'relative rounded-md px-2.5 py-1 text-sm whitespace-nowrap transition-colors duration-200 pointer-coarse:py-2.5',
-            value === o.id ? 'text-paper' : 'text-dim hover:text-paper',
+            value === o.id ? 'font-medium text-fg' : 'text-dim hover:text-fg',
           )}
         >
           {o.label}

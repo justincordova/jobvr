@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useCallback } from 'react'
 import { useToast } from '@/components/toast'
 import { api, queryKeys, unwrap } from '@/lib/api'
 import { withViewTransition } from '@/lib/motion'
@@ -13,8 +14,8 @@ export const JOB_UNDO_SCOPE = 'jobs'
 const verb = (from: JobState, to: JobState) => {
   if (to === 'applied') return 'Marked applied'
   if (to === 'saved') return 'Saved for later'
-  if (to === 'hidden') return 'Hidden from your feed'
-  return from === 'saved' ? 'Removed from saved' : 'Back in your feed'
+  if (to === 'hidden') return 'Hidden from Jobs'
+  return from === 'saved' ? 'Removed from saved' : 'Back in Jobs'
 }
 
 /** Names the job: identical toasts replace each other, so two quick Hides would lose the first Undo. */
@@ -128,5 +129,11 @@ export function useJobActions() {
     },
   })
 
-  return { setState }
+  // Stable, so memoized rows that get it don't re-render
+  const { mutate } = setState
+  const act = useCallback(
+    (job: Job, state: JobState) => mutate({ id: job.id, state, also: job.duplicateIds }),
+    [mutate],
+  )
+  return { setState, act }
 }

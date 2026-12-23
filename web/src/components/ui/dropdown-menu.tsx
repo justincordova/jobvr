@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react'
+import { Check } from '@/components/icons'
 import { DropdownMenu as Menu } from 'radix-ui'
 import type { ComponentProps } from 'react'
 import { cn } from '@/lib/cn'
@@ -17,7 +17,7 @@ export function DropdownMenuContent({
         sideOffset={sideOffset}
         align="end"
         className={cn(
-          'z-50 min-w-44 origin-(--radix-dropdown-menu-content-transform-origin) rounded-lg border border-line-strong bg-raised p-1 shadow-[0_12px_32px_-8px_rgb(0_0_0/0.6)] data-[state=closed]:animate-pop-out data-[state=open]:animate-pop-in',
+          'z-50 min-w-44 origin-(--radix-dropdown-menu-content-transform-origin) rounded-lg border border-line-strong bg-panel p-1 shadow-xl shadow-black/15 data-[state=closed]:animate-pop-out data-[state=open]:animate-pop-in',
           className,
         )}
         {...props}
@@ -30,7 +30,7 @@ export function DropdownMenuItem({ className, ...props }: ComponentProps<typeof 
   return (
     <Menu.Item
       className={cn(
-        'flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-sm text-paper outline-none select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-40 data-[highlighted]:bg-line [&_svg]:size-4 [&_svg]:text-dim',
+        'flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-sm text-fg outline-none select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-40 data-[highlighted]:bg-raised [&_svg]:size-4 [&_svg]:text-dim',
         className,
       )}
       {...props}
@@ -48,7 +48,7 @@ export function DropdownMenuCheckboxItem({
   return (
     <Menu.CheckboxItem
       className={cn(
-        'flex cursor-pointer items-center gap-2.5 rounded-md py-1.5 pr-3 pl-2 text-sm text-paper outline-none select-none data-[highlighted]:bg-line pointer-coarse:py-2.5',
+        'flex cursor-pointer items-center gap-2.5 rounded-md py-1.5 pr-3 pl-2 text-sm text-fg outline-none select-none data-[highlighted]:bg-raised pointer-coarse:py-2.5',
         className,
       )}
       onSelect={(e) => {
@@ -59,10 +59,10 @@ export function DropdownMenuCheckboxItem({
     >
       <span
         aria-hidden
-        className="grid size-4 shrink-0 place-items-center rounded border border-line-strong transition-colors in-data-[state=checked]:border-signal in-data-[state=checked]:bg-signal"
+        className="grid size-4 shrink-0 place-items-center rounded border border-line-strong transition-colors in-data-[state=checked]:border-accent in-data-[state=checked]:bg-accent"
       >
         <Menu.ItemIndicator>
-          <Check className="size-3 text-signal-ink" strokeWidth={3} />
+          <Check className="size-3 text-accent-ink" weight="bold" />
         </Menu.ItemIndicator>
       </span>
       {children}
@@ -72,13 +72,7 @@ export function DropdownMenuCheckboxItem({
 
 export function DropdownMenuLabel({ className, ...props }: ComponentProps<typeof Menu.Label>) {
   return (
-    <Menu.Label
-      className={cn(
-        'px-2.5 pt-1.5 pb-1 font-mono text-[0.65rem] tracking-wider text-faint uppercase',
-        className,
-      )}
-      {...props}
-    />
+    <Menu.Label className={cn('px-2.5 pt-1.5 pb-1 text-xs text-faint', className)} {...props} />
   )
 }
 

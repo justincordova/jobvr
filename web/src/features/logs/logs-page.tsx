@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Check, Copy, Pause, Play, ScrollText } from 'lucide-react'
+import { Check, Copy, Pause, Play, Terminal } from '@/components/icons'
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { EmptyState, ErrorState, PageHeader, Skeleton } from '@/components/page'
 import { toast } from '@/components/toast'
@@ -40,7 +40,7 @@ const since = (range: RangeFilter, now: number) => {
   if (range === 'today') return new Date(now).setHours(0, 0, 0, 0)
   return 0
 }
-const TONE = { info: 'neutral', warn: 'signal', error: 'stop', fatal: 'stop' } as const
+const TONE = { info: 'neutral', warn: 'warn', error: 'stop', fatal: 'stop' } as const
 const COPIED_MS = 1_800
 
 interface LogState {
@@ -96,7 +96,7 @@ const LogRow = memo(function LogRow({ entry }: { entry: LogEntry }) {
   return (
     <li
       className={cn(
-        'grid grid-cols-[auto_3.25rem_1fr] items-baseline gap-x-3 border-l-2 border-l-transparent py-1.5 pr-4 pl-3.5 font-mono text-xs hover:bg-raised/50',
+        'grid grid-cols-[auto_1fr] items-baseline gap-x-3 gap-y-1 sm:grid-cols-[auto_3.25rem_1fr] border-l-2 border-l-transparent py-1.5 pr-4 pl-3.5 font-mono text-xs hover:bg-raised/50',
         milestone(entry) ??
           ((entry.level === 'error' || entry.level === 'fatal') && 'bg-stop/[0.05]'),
       )}
@@ -108,10 +108,13 @@ const LogRow = memo(function LogRow({ entry }: { entry: LogEntry }) {
       >
         {clock(entry.time)}
       </time>
-      <Badge tone={TONE[entry.level]} className="justify-center">
+      <Badge
+        tone={TONE[entry.level]}
+        className="justify-self-start sm:justify-center sm:justify-self-stretch"
+      >
         {entry.level}
       </Badge>
-      <div className="min-w-0 break-words">
+      <div className="min-w-0 break-words max-sm:col-span-2">
         {entry.module && (
           <span className={moduleText(entry.module)}>
             {entry.module}
@@ -164,7 +167,7 @@ function CopyButton({ entries }: { entries: LogEntry[] }) {
     >
       {copied ? <Check /> : <Copy />}
       {copied ? 'Copied' : 'Copy'}
-      <span className="font-mono text-faint tabular-nums">{count}</span>
+      <span className="text-faint tabular-nums">{count}</span>
     </Button>
   )
 }
@@ -201,7 +204,7 @@ export function LogsPage() {
         title="Logs"
         meta={
           logs.data && (
-            <span className="font-mono text-xs text-faint tabular-nums">
+            <span className="text-sm text-faint tabular-nums">
               {shown.length === total ? total : `${shown.length} of ${total}`}
             </span>
           )
@@ -259,7 +262,7 @@ export function LogsPage() {
         </div>
       ) : shown.length === 0 ? (
         <EmptyState
-          icon={ScrollText}
+          icon={Terminal}
           title={total === 0 ? 'Nothing logged yet' : 'No lines match'}
           body={
             total === 0
@@ -284,7 +287,7 @@ export function LogsPage() {
       ) : (
         <ol
           aria-label="Log lines, newest first"
-          className="animate-fade-in divide-y divide-line/60 overflow-hidden rounded-xl border border-line bg-panel/60"
+          className="animate-fade-in divide-y divide-line/60 card overflow-hidden"
         >
           {shown.map((e) => (
             <LogRow key={e.seq} entry={e} />

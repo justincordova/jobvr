@@ -7,7 +7,7 @@ const MODULE_TEXT: Record<string, string> = {
   'poll-check': 'text-info',
   notify: 'text-plum',
   companies: 'text-go',
-  backup: 'text-signal',
+  backup: 'text-warn',
   cleanup: 'text-dim',
   scheduler: 'text-dim',
   server: 'text-dim',
@@ -22,24 +22,24 @@ export const moduleText = (module: string) => MODULE_TEXT[module] ?? 'text-dim'
 export function milestone(e: LogEntry): string | null {
   // A poll that finished with failed boards logs a warning: still its end, in amber
   if (e.msg.startsWith('poll finished')) {
-    return e.level === 'info' ? 'border-l-go bg-go/[0.06]' : 'border-l-signal bg-signal/[0.06]'
+    return e.level === 'info' ? 'border-l-go bg-go/[0.06]' : 'border-l-warn bg-warn/[0.06]'
   }
   if (e.level !== 'info') return null
   if (e.msg.startsWith('poll started')) return 'border-l-info bg-info/[0.06]'
   if (e.msg.startsWith('push sent')) return 'border-l-plum bg-plum/[0.06]'
-  if (e.msg.startsWith('woke after')) return 'border-l-signal bg-signal/[0.06]'
+  if (e.msg.startsWith('woke after')) return 'border-l-warn bg-warn/[0.06]'
   return null
 }
 
 /** The message's base color: by level, with quiet modules (requests) toned down. */
 export function messageText(e: LogEntry) {
   if (e.level === 'error' || e.level === 'fatal') return 'text-stop'
-  if (e.level === 'warn') return 'text-signal'
+  if (e.level === 'warn') return 'text-warn'
   if (e.module === 'http') return 'text-dim'
   if (e.msg.startsWith('poll started')) return 'text-info font-medium'
   if (e.msg.startsWith('poll finished')) return 'text-go font-medium'
   if (e.msg.startsWith('push sent')) return 'text-plum font-medium'
-  return 'text-paper'
+  return 'text-fg'
 }
 
 export interface Segment {

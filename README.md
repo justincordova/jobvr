@@ -3,7 +3,7 @@
 A personal job radar for new-grad software roles. It polls the job boards of
 the companies on its list (Greenhouse, Lever, Ashby, SmartRecruiters and
 Workable) plus four public new-grad lists (SimplifyJobs, SpeedyApply,
-Jobright, vanshb03), filters and de-duplicates the results, shows them in a web feed,
+Jobright, vanshb03), filters and de-duplicates the results, shows them in a web app,
 and sends one bundled phone push per interval through ntfy. SmartRecruiters
 boards are read for US postings only (up to 2,000 per board), and Workable
 sends no ETag, so its boards are read in full every poll.
@@ -286,7 +286,7 @@ companies aren't added back). `pnpm discover "Company Name"` still prints
 which slug guesses answer on each ATS.
 
 The first successful poll of a new company (or after its ATS or slug changes)
-is a silent baseline: its current jobs show in the feed but never push.
+is a silent baseline: its current jobs show in the app but never push.
 
 ## Add a source adapter
 

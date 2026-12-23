@@ -1,16 +1,16 @@
-import { ArrowDown, ArrowUp } from 'lucide-react'
+import { ArrowDown, ArrowUp } from '@/components/icons'
 import { type ReactNode, useEffect, useState } from 'react'
 import { cn } from '@/lib/cn'
 import { useToastShowing } from './toast'
 
-/** Pages shorter than the screen plus this get no button. */
-const MIN_EXTRA = 400
+/** Only lists this many screens long get a button; a flick covers the rest. */
+const MIN_SCREENS = 3
 
 const still = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
 /**
- * One small pill at a time: "Bottom" at the bottom while you're in the top half
- * of a long page, "Top" under the header once you're past the middle.
+ * One small button at a time: to the bottom while you're in the top half of a long page,
+ * back to the top once you're past the middle.
  */
 export function ScrollNav() {
   const [state, setState] = useState<'none' | 'down' | 'up'>('none')
@@ -22,7 +22,12 @@ export function ScrollNav() {
     const measure = () => {
       frame = 0
       const extra = document.documentElement.scrollHeight - window.innerHeight
-      const next = extra < MIN_EXTRA ? 'none' : window.scrollY > extra / 2 ? 'up' : 'down'
+      const next =
+        extra < MIN_SCREENS * window.innerHeight
+          ? 'none'
+          : window.scrollY > extra / 2
+            ? 'up'
+            : 'down'
       setState(next)
     }
     const onChange = () => {
@@ -50,23 +55,23 @@ export function ScrollNav() {
 
   return (
     <>
-      <Pill edge="top" show={state === 'up'} onClick={() => go('top')} label="Back to top">
-        <ArrowUp className="size-3" /> Top
-      </Pill>
-      <Pill
+      <Jump edge="top" show={state === 'up'} onClick={() => go('top')} label="Back to top">
+        <ArrowUp aria-hidden className="size-4" />
+      </Jump>
+      <Jump
         edge="bottom"
         show={state === 'down' && !toastShowing}
         onClick={() => go('bottom')}
         label="Jump to bottom"
       >
-        <ArrowDown className="size-3" /> Bottom
-      </Pill>
+        <ArrowDown aria-hidden className="size-4" />
+      </Jump>
     </>
   )
 }
 
-/** Sits at the edge it goes to: under the header for Top, at the bottom for Bottom. */
-function Pill({
+/** In the page's right margin on wide screens, clear of the content; in the corner on phones. */
+function Jump({
   edge,
   show,
   onClick,
@@ -85,11 +90,11 @@ function Pill({
       onClick={onClick}
       inert={!show}
       aria-label={label}
+      title={label}
       className={cn(
-        'fixed left-1/2 z-30 flex h-7 -translate-x-1/2 items-center gap-1 rounded-full border border-line bg-panel/80 px-2.5 font-mono text-[0.68rem] text-faint shadow-md shadow-black/30 backdrop-blur-md transition-[opacity,translate,bottom,color,border-color] duration-300 ease-(--ease-out) hover:border-line-strong hover:text-paper active:scale-95 pointer-coarse:h-9 pointer-coarse:px-3.5',
-        edge === 'top'
-          ? 'top-[calc(4.25rem+env(safe-area-inset-top))]'
-          : 'bottom-[calc(1rem+env(safe-area-inset-bottom))] in-data-savebar:bottom-[calc(5.5rem+env(safe-area-inset-bottom))]',
+        'card fixed right-[max(0.75rem,env(safe-area-inset-right))] bottom-[calc(0.75rem+var(--dock))] z-30 grid size-10 place-items-center rounded-full text-dim transition-[opacity,translate,bottom,color] duration-300 ease-(--ease-out) in-data-savebar:bottom-[calc(5.5rem+var(--dock))] hover:text-fg active:scale-95 lg:right-1 lg:size-8',
+        // Phones flick to the end; the button would only cover rows
+        edge === 'bottom' && 'max-lg:hidden',
         show
           ? 'translate-y-0 opacity-100'
           : cn(

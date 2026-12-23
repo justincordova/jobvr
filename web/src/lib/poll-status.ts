@@ -17,3 +17,15 @@ export function pollStatus(
     started !== null && (finished === null || finished < started) && now - started < POLL_MAX_MS
   return { polling, finishedAt: p.lastPollOkAt ?? (polling ? null : p.lastPollAt) }
 }
+
+/**
+ * Two polls overdue by the time these settings were fetched (`at`). A new install before
+ * its first poll isn't late.
+ */
+export function pollLate(payload: SettingsPayload, at: number): boolean {
+  const { polling, finishedAt } = pollStatus(payload)
+  if (polling || !finishedAt) return false
+  return (
+    at - new Date(finishedAt).getTime() >= payload.settings.pollEveryMinutes * 2 * 60_000 + 60_000
+  )
+}

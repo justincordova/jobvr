@@ -1,15 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  Building2,
+  Buildings,
   Check,
   ExternalLink,
-  MoreHorizontal,
+  Ellipsis,
   Plus,
   Search,
-  Sparkles,
+  Sparkle,
   Trash2,
-} from 'lucide-react'
+} from '@/components/icons'
 import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react'
+import { CompanyMark } from '@/components/company-mark'
 import { EmptyState, ErrorState, PageHeader, Skeleton } from '@/components/page'
 import { useToast } from '@/components/toast'
 import { Button } from '@/components/ui/button'
@@ -53,13 +54,13 @@ const WATCH: Record<Watch, { label: string; dot: string; hint: (c: Company) => s
   },
   lists: {
     label: 'Via job lists',
-    dot: 'bg-dim',
+    dot: 'bg-info',
     hint: () =>
       "jobvr can't read its careers site, so its jobs come from the new-grad lists (SimplifyJobs and others).",
   },
   trouble: {
     label: 'Having trouble',
-    dot: 'bg-signal',
+    dot: 'bg-warn',
     hint: (c) =>
       `Its job board stopped answering${c.health?.lastError ? ` (${c.health.lastError})` : ''}. jobvr is looking for a new one; after 3 days it falls back to the job lists.`,
   },
@@ -272,7 +273,7 @@ function RowMenu({
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button size="icon" variant="ghost" aria-label={`Options for ${c.name}`}>
-          <MoreHorizontal />
+          <Ellipsis />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent className="min-w-48">
@@ -293,7 +294,7 @@ function RowMenu({
         })}
         {c.tierSource === 'manual' && (
           <DropdownMenuItem onSelect={onAuto}>
-            <Sparkles /> Let jobvr rate it
+            <Sparkle /> Let jobvr rate it
           </DropdownMenuItem>
         )}
         <DropdownMenuSeparator />
@@ -407,7 +408,7 @@ export function CompaniesPage() {
         />
       ) : companies.data && rows.length === 0 ? (
         <EmptyState
-          icon={Building2}
+          icon={Buildings}
           title={all.length === 0 ? 'No companies yet' : 'No matches'}
           body={
             all.length === 0
@@ -427,17 +428,17 @@ export function CompaniesPage() {
           }
         />
       ) : (
-        <div className="relative -mx-4 overflow-x-auto sm:mx-0 sm:rounded-xl sm:border sm:border-line">
+        <div className="card relative overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-line text-left font-mono text-[0.68rem] tracking-wider text-faint uppercase">
+              <tr className="border-b border-line text-left text-xs text-faint">
                 <th className="px-4 py-2.5 font-medium">Company</th>
                 <th className="w-px px-2 py-2.5 font-medium">Tier</th>
                 <th
                   className="hidden px-2 py-2.5 font-medium sm:table-cell"
                   title="Matching roles in the last 30 days"
                 >
-                  Roles · 30d
+                  Roles, 30 days
                 </th>
                 <th className="hidden px-2 py-2.5 font-medium sm:table-cell">Newest</th>
                 <th className="w-px px-2 py-2.5 font-medium sm:w-auto">
@@ -454,27 +455,32 @@ export function CompaniesPage() {
               <tbody>
                 {rows.map((c) => {
                   const watch = WATCH[watchOf(c, tracked)]
-                  const place = [c.city, c.state].filter(Boolean).join(' · ')
+                  const place = [c.city, c.state].filter(Boolean).join(', ')
                   return (
                     <tr
                       key={c.id}
-                      className="border-b border-line/60 transition-colors duration-150 last:border-0 hover:bg-panel/60"
+                      className="border-b border-line/60 transition-colors duration-100 last:border-0 hover:bg-ground"
                     >
                       <td className="max-w-0 px-4 py-2.5 sm:w-[45%]">
-                        <p className="font-medium break-words max-sm:line-clamp-2 sm:truncate">
-                          {c.name}
-                        </p>
-                        {(c.tierReason || place) && (
-                          <p className="truncate text-xs text-faint">{c.tierReason ?? place}</p>
-                        )}
+                        <div className="flex items-center gap-3">
+                          <CompanyMark name={c.name} className="size-8 text-sm" />
+                          <div className="min-w-0">
+                            <p className="font-medium break-words max-sm:line-clamp-2 sm:truncate">
+                              {c.name}
+                            </p>
+                            {(c.tierReason || place) && (
+                              <p className="truncate text-xs text-faint">{c.tierReason ?? place}</p>
+                            )}
+                          </div>
+                        </div>
                       </td>
                       <td className="px-2 py-2.5 whitespace-nowrap">
                         <span
                           title={tierHint(c, model)}
                           className={cn(
-                            'inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs ring-1 transition-colors duration-300',
+                            'inline-flex h-6 min-w-6 items-center justify-center gap-1 rounded-sm px-1 text-xs leading-none font-semibold ',
                             c.tierSource === 'pending'
-                              ? 'bg-raised text-faint ring-line'
+                              ? 'bg-raised text-faint'
                               : TIER_BADGE[c.tier],
                           )}
                         >
@@ -489,7 +495,7 @@ export function CompaniesPage() {
                               {c.tier}
                               {c.tierSource === 'auto' && (
                                 <>
-                                  <Sparkles aria-hidden className="size-3 opacity-60" />
+                                  <Sparkle aria-hidden className="size-3 opacity-60" />
                                   <span className="sr-only">, rated by AI</span>
                                 </>
                               )}
@@ -497,18 +503,18 @@ export function CompaniesPage() {
                           )}
                         </span>
                       </td>
-                      <td className="hidden px-2 py-2.5 font-mono text-xs tabular-nums sm:table-cell">
-                        <span className={c.stats.roles30d > 0 ? 'text-paper' : 'text-faint'}>
+                      <td className="hidden px-2 py-2.5 tabular-nums sm:table-cell">
+                        <span className={c.stats.roles30d > 0 ? 'text-fg' : 'text-faint'}>
                           {c.stats.roles30d}
                         </span>
                       </td>
-                      <td className="hidden px-2 py-2.5 font-mono text-xs text-faint sm:table-cell">
+                      <td className="hidden px-2 py-2.5 text-dim tabular-nums sm:table-cell">
                         {c.stats.lastRoleAt ? shortAge(c.stats.lastRoleAt) : 'never'}
                       </td>
                       <td className="px-2 py-2.5 whitespace-nowrap">
                         <span
                           title={watch.hint(c)}
-                          className="inline-flex items-center gap-2 text-xs text-dim"
+                          className="inline-flex items-center gap-2 text-sm text-dim"
                         >
                           <span className={cn('size-2 shrink-0 rounded-full', watch.dot)} />
                           <span className="sr-only sm:not-sr-only">{watch.label}</span>

@@ -1,4 +1,4 @@
-import { X } from 'lucide-react'
+import { X } from '@/components/icons'
 import { type KeyboardEvent, useId, useState } from 'react'
 import { cn } from '@/lib/cn'
 
@@ -53,19 +53,16 @@ export function ChipsInput({
 
   return (
     <div>
-      <label
-        htmlFor={id}
-        className="mb-1.5 block font-mono text-[0.7rem] tracking-wider text-dim uppercase"
-      >
+      <label htmlFor={id} className="mb-1.5 block text-sm font-medium">
         {label}
       </label>
-      <div className="flex flex-wrap items-center gap-1.5 rounded-md border border-line-strong bg-panel p-1.5 transition-colors hover:border-faint focus-within:border-signal">
+      <div className="flex flex-wrap items-center gap-1.5 rounded-md border border-line-strong bg-panel p-1.5 transition-colors hover:border-faint focus-within:border-accent">
         {value.map((v, i) => (
           <span
             key={v}
             className={cn(
-              'inline-flex animate-pop-in items-center gap-1 rounded px-2 py-0.5 font-mono text-xs transition-shadow duration-150',
-              tone === 'stop' ? 'bg-stop/10 text-stop' : 'bg-raised text-paper ring-1 ring-line',
+              'inline-flex animate-pop-in items-center gap-1 rounded-sm px-2 py-0.5 font-mono text-xs transition-shadow duration-150',
+              tone === 'stop' ? 'bg-stop/10 text-stop' : 'bg-raised text-fg ring-1 ring-line',
               armed && i === value.length - 1 && 'ring-2 ring-stop/70',
             )}
           >
@@ -74,7 +71,7 @@ export function ChipsInput({
               type="button"
               onClick={() => onChange(value.filter((x) => x !== v))}
               aria-label={`Remove ${v}`}
-              className="relative -mr-0.5 rounded-sm p-0.5 text-faint transition-colors after:absolute after:-inset-2 hover:text-paper pointer-coarse:after:-inset-3"
+              className="relative -mr-0.5 rounded-sm p-0.5 text-faint transition-colors after:absolute after:-inset-2 hover:text-fg pointer-coarse:after:-inset-3"
             >
               <X className="size-3" />
             </button>
@@ -91,7 +88,7 @@ export function ChipsInput({
             if (text) add(text)
           }}
           placeholder={value.length ? '' : placeholder}
-          className="min-w-32 flex-1 bg-transparent px-1.5 py-0.5 text-base placeholder:text-faint sm:text-sm focus:outline-none"
+          className="min-w-32 flex-1 bg-transparent px-1.5 py-0.5 text-sm placeholder:text-faint focus:outline-none pointer-coarse:text-base"
         />
       </div>
       <p aria-live="polite" className="sr-only">
