@@ -88,7 +88,7 @@ function SaveBar({
     <div
       inert={!open}
       className={cn(
-        'fixed right-0 bottom-(--dock) left-(--side) z-30 flex justify-center px-3 pb-3 transition-[translate,opacity] duration-300 ease-(--ease-out) sm:pb-5',
+        'fixed right-0 bottom-(--dock) left-(--side) z-30 flex justify-center px-3 pb-3 transition-[translate,opacity,left] duration-300 ease-(--ease-out) sm:pb-5',
         open ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-full opacity-0',
       )}
     >

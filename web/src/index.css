@@ -117,11 +117,6 @@
   }
 }
 
-/* The brand's own indigo to pink, for the logo and the one or two places that lead */
-@utility bg-brand {
-  background-image: linear-gradient(135deg, #4f51d8 0%, #7d4fd6 50%, #cf4a9d 100%);
-}
-
 /* A panel on the canvas */
 @utility card {
   border: 1px solid var(--color-line);
@@ -139,7 +134,8 @@
       --dock: env(safe-area-inset-bottom, 0px);
       --side: 14.5rem;
       &[data-sidebar='mini'] {
-        --side: 4.25rem;
+        /* Exactly an icon and its padding, so the icons stay put as it folds */
+        --side: 3.9375rem;
       }
     }
   }

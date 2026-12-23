@@ -121,7 +121,7 @@ export function Toaster() {
     <ol
       aria-live="polite"
       aria-label="Notifications"
-      className="pointer-events-none fixed right-0 bottom-[calc(0.75rem+var(--dock))] left-(--side) z-[60] mx-auto flex max-w-md flex-col px-3 in-data-savebar:bottom-[calc(5.25rem+var(--dock))]"
+      className="pointer-events-none fixed right-0 bottom-[calc(0.75rem+var(--dock))] left-(--side) z-[60] transition-[left] duration-280 ease-(--ease-out) mx-auto flex max-w-md flex-col px-3 in-data-savebar:bottom-[calc(5.25rem+var(--dock))]"
     >
       {list.map((t) => (
         <Toast key={t.id} toast={t} />

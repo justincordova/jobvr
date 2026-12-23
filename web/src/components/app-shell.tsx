@@ -46,7 +46,7 @@ export function AppShell() {
   }, [page])
 
   return (
-    <div className="flex min-h-dvh flex-col pl-(--side)">
+    <div className="flex min-h-dvh flex-col pl-(--side) transition-[padding] duration-280 ease-(--ease-out)">
       {sidebar ? <Sidebar /> : <TopBar />}
       <main
         key={pathname}

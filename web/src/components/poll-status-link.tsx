@@ -22,6 +22,11 @@ export function PollStatusLink({
     // Every few seconds while a poll runs, so "polling" turns into "polled" when it's done
     refetchInterval: (q) => (q.state.data && pollStatus(q.state.data).polling ? 3_000 : 60_000),
   })
+  // In the sidebar: a fixed width, so the text fades without rewrapping as it folds
+  const label = cn(
+    'min-w-0 transition-opacity duration-150 lg:w-[9.75rem] lg:shrink-0',
+    mini && 'opacity-0',
+  )
   if (!online) {
     return (
       <span
@@ -29,8 +34,8 @@ export function PollStatusLink({
         title="No connection: showing what was last loaded. Changes need a connection."
         className={cn('flex items-center gap-2 px-2.5 py-1.5 text-xs text-warn', className)}
       >
-        <CloudOff className="size-3.5 shrink-0" />
-        <span className={cn(mini && 'sr-only')}>Offline, saved data</span>
+        <CloudOff className="size-3.5 shrink-0 lg:mx-0.5" />
+        <span className={label}>Offline, saved data</span>
       </span>
     )
   }
@@ -50,14 +55,13 @@ export function PollStatusLink({
       }
       className={cn(
         'flex items-center gap-2 rounded-md px-2.5 py-1.5 text-xs text-faint transition-colors duration-150 hover:bg-raised hover:text-fg pointer-coarse:min-h-11',
-        mini && 'h-9 justify-center',
         className,
       )}
     >
       <span
         aria-hidden
         className={cn(
-          'size-2 shrink-0 rounded-full',
+          'size-2 shrink-0 rounded-full lg:mx-[5px]',
           polling
             ? 'animate-pulse bg-accent'
             : !healthy
@@ -67,7 +71,7 @@ export function PollStatusLink({
                 : 'bg-go',
         )}
       />
-      <span className={cn('min-w-0', mini && 'sr-only')}>
+      <span className={label}>
         {polling ? (
           <span role="status">Polling…</span>
         ) : finishedAt ? (
