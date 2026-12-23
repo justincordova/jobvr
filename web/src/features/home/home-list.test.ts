@@ -25,12 +25,11 @@ describe('homeList', () => {
 })
 
 describe('tierCounts', () => {
-  it('counts each tier that has jobs, and keeps a picked one that ran out', () => {
-    expect(tierCounts(JOBS, ['D'])).toEqual([
+  it('counts each tier that has jobs', () => {
+    expect(tierCounts(JOBS)).toEqual([
       { tier: 'S', count: 2 },
       { tier: 'B', count: 1 },
       { tier: 'C', count: 1 },
-      { tier: 'D', count: 0 },
     ])
   })
 })

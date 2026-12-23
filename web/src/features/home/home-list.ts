@@ -21,12 +21,12 @@ export function homeList(jobs: readonly Job[], { tiers, sort }: HomeFilters): Jo
   return picked
 }
 
-/** Each tier that has jobs, best first; a picked one stays even once it's empty. */
-export function tierCounts(jobs: readonly Job[], picked: readonly TierFilter[] = []) {
+/** Each tier that has jobs, best first. */
+export function tierCounts(jobs: readonly Job[]) {
   return TIER_FILTERS.map((tier) => ({
     tier,
     count: jobs.filter((j) => j.tier === tier).length,
-  })).filter((t) => t.count > 0 || picked.includes(t.tier))
+  })).filter((t) => t.count > 0)
 }
 
 /** The same choice on the Jobs page, which has no order by tier. */

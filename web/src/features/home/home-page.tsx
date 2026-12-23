@@ -131,7 +131,7 @@ export function HomePage() {
           <TopJobs
             jobs={list}
             total={matching?.length ?? 0}
-            tiers={tierCounts(from ?? [], filters.tiers)}
+            counts={Object.fromEntries(tierCounts(from ?? []).map((t) => [t.tier, t.count]))}
             filters={filters}
             onFilters={changeFilters}
             newCount={newCount}

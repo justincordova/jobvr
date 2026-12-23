@@ -74,12 +74,16 @@ describe('FilterBar', () => {
       render(<FilterBar search={{ age: 'today', tier: ['S'] }} onChange={onChange} total={12} />)
       expect(screen.queryByRole('radiogroup', { name: 'Age' })).toBeNull()
       await userEvent.click(screen.getByRole('button', { name: 'Filters, 2 on' }))
-      await userEvent.click(await screen.findByRole('button', { name: 'A' }))
+      const tiers = await screen.findByRole('button', { name: 'Tiers: S' })
+      tiers.focus()
+      await userEvent.keyboard('{Enter}')
+      await userEvent.click(await screen.findByRole('menuitemcheckbox', { name: 'A tier' }))
       expect(onChange).toHaveBeenLastCalledWith({ tier: ['S', 'A'] })
       // The last one off means none picked, not an empty pick
-      await userEvent.click(screen.getByRole('button', { name: 'S' }))
+      await userEvent.click(screen.getByRole('menuitemcheckbox', { name: 'S tier' }))
       expect(onChange).toHaveBeenLastCalledWith({ tier: undefined })
-      expect(screen.getByRole('button', { name: 'Show 12 jobs' })).toBeInTheDocument()
+      await userEvent.keyboard('{Escape}')
+      expect(await screen.findByRole('button', { name: 'Show 12 jobs' })).toBeInTheDocument()
     } finally {
       vi.stubGlobal('matchMedia', wide)
     }

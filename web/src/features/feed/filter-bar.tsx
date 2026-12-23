@@ -1,23 +1,13 @@
-import { ChevronDown, Layers, Search, SlidersHorizontal, X } from '@/components/icons'
+import { Search, SlidersHorizontal, X } from '@/components/icons'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
-import { TierBadge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { Segmented } from '@/components/ui/segmented'
 import { cn } from '@/lib/cn'
-import { TIER_FILTERS, type TierFilter } from '@/lib/types'
 import { useWide } from '@/lib/use-media'
 import { type Age, DEFAULT_AGE, defaultSort, type FeedSearch, type Sort } from './search'
+import { TierMenu } from './tier-menu'
 
 const SORT_OPTIONS: { id: Sort; label: string }[] = [
   { id: 'best', label: 'Best' },
@@ -104,101 +94,6 @@ function SearchField({
           <X className="size-3.5" />
         </button>
       )}
-    </div>
-  )
-}
-
-interface TierPickProps {
-  selected: TierFilter[] | undefined
-  onChange: (next: TierFilter[] | undefined) => void
-}
-
-/** The pick with one tier switched, in tier order; none picked is no filter. */
-const toggled = (selected: TierFilter[], tier: TierFilter) => {
-  const next = TIER_FILTERS.filter((t) => selected.includes(t) !== (t === tier))
-  return next.length ? next : undefined
-}
-
-/** The tiers in one menu, which stays open while you pick. */
-function TierMenu({ selected = [], onChange, fallback }: TierPickProps & { fallback: string }) {
-  const active = selected.length > 0
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          aria-label={`Tiers: ${active ? selected.join(', ') : fallback}`}
-          className={cn(
-            'inline-flex h-9 items-center gap-2 rounded-md border px-3 text-sm font-medium whitespace-nowrap transition-colors hover:border-line-strong data-[state=open]:border-line-strong pointer-coarse:h-11',
-            active
-              ? 'border-accent/50 bg-accent-soft text-accent-text'
-              : 'border-line bg-panel text-dim hover:text-fg',
-          )}
-        >
-          {active ? (
-            <span className="flex gap-1">
-              {selected.map((t) => (
-                <TierBadge key={t} tier={t} />
-              ))}
-            </span>
-          ) : (
-            <>
-              <Layers className="size-4" />
-              Tiers
-            </>
-          )}
-          <ChevronDown className="size-3.5 opacity-70" />
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="min-w-52">
-        <DropdownMenuLabel>Show tiers</DropdownMenuLabel>
-        {TIER_FILTERS.map((t) => (
-          <DropdownMenuCheckboxItem
-            key={t}
-            checked={selected.includes(t)}
-            onCheckedChange={() => onChange(toggled(selected, t))}
-          >
-            <TierBadge tier={t} aria-hidden />
-            {t === 'Unlisted' ? t : `${t} tier`}
-          </DropdownMenuCheckboxItem>
-        ))}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          disabled={!active}
-          onSelect={() => onChange(undefined)}
-          className="text-dim"
-        >
-          <X /> Clear: show {fallback}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
-}
-
-/** The same pick in the phone's sheet, as big as a thumb. */
-function TierToggles({ selected = [], onChange }: TierPickProps) {
-  return (
-    <div role="group" aria-label="Tiers" className="grid grid-cols-3 gap-2">
-      {TIER_FILTERS.map((t) => {
-        const on = selected.includes(t)
-        return (
-          <button
-            key={t}
-            type="button"
-            aria-pressed={on}
-            onClick={() => onChange(toggled(selected, t))}
-            className={cn(
-              'flex h-12 items-center justify-center gap-2 rounded-lg border text-sm transition-colors',
-              on
-                ? 'border-accent bg-accent-soft font-medium text-fg'
-                : 'border-line-strong text-dim hover:bg-raised',
-            )}
-          >
-            <TierBadge tier={t} aria-hidden />
-            <span className={cn(t !== 'Unlisted' && 'sr-only')}>{t}</span>
-          </button>
-        )
-      })}
     </div>
   )
 }
@@ -307,8 +202,13 @@ export function FilterBar({ search, onChange, total }: FilterBarProps) {
           <div className="space-y-5">
             <SheetGroup title="Posted">{ages}</SheetGroup>
             {order && <SheetGroup title="Order">{order}</SheetGroup>}
-            <SheetGroup title="Tiers" note={`None picked shows ${fallback}.`}>
-              <TierToggles selected={search.tier} onChange={(tier) => onChange({ tier })} />
+            <SheetGroup title="Tiers">
+              <TierMenu
+                selected={search.tier}
+                onChange={(tier) => onChange({ tier })}
+                fallback={fallback}
+                className="w-full"
+              />
             </SheetGroup>
           </div>
         </DialogContent>
@@ -319,21 +219,10 @@ export function FilterBar({ search, onChange, total }: FilterBarProps) {
 
 const FILL = 'flex [&>button]:flex-1 [&>button]:px-1'
 
-function SheetGroup({
-  title,
-  note,
-  children,
-}: {
-  title: string
-  note?: string
-  children: ReactNode
-}) {
+function SheetGroup({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div>
-      <p className="mb-2 flex items-baseline justify-between gap-3 text-sm font-semibold">
-        {title}
-        {note && <span className="text-xs font-normal text-faint">{note}</span>}
-      </p>
+      <p className="mb-2 text-sm font-semibold">{title}</p>
       {children}
     </div>
   )
