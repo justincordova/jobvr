@@ -50,8 +50,8 @@ cp .env.example .env          # defaults point at the dev database
 pnpm db:up                    # Postgres 18 on 127.0.0.1:5432
 pnpm seed                     # insert companies from poller/data/companies.json
 pnpm poll                     # one forced poll (the first one is a silent baseline)
-pnpm dev                      # API on :3000 (migrations run on start)
-pnpm dev:web                  # web on :5173, proxying /api to :3000
+pnpm dev                      # database, API on :3000 (migrations run on start) and web on
+                              # :5173, proxying /api to :3000
 ```
 
 This is a separate database from the real one ("Deploy" below). Both

@@ -9,14 +9,14 @@
     "node": ">=26"
   },
   "scripts": {
-    "dev": "pnpm --filter @jobvr/api dev",
+    "dev": "pnpm db:up && pnpm --parallel --filter @jobvr/api --filter @jobvr/web dev",
     "dev:web": "pnpm --filter @jobvr/web dev",
     "build": "pnpm --filter @jobvr/api build && pnpm --filter @jobvr/web build",
     "typecheck": "pnpm --filter @jobvr/api build && pnpm -r typecheck",
     "lint": "pnpm -r lint",
     "format": "pnpm -r format",
     "test": "pnpm -r test",
-    "db:up": "docker compose -f docker-compose.dev.yml up -d",
+    "db:up": "docker compose -f docker-compose.dev.yml up -d --wait",
     "db:down": "docker compose -f docker-compose.dev.yml down",
     "app:up": "docker compose up -d --build",
     "prepare": "husky || true",
