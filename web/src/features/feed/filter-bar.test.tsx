@@ -22,19 +22,25 @@ describe('FilterBar', () => {
     expect(ages.map((a) => a.textContent)).toEqual(['All', 'Today', '1h', '3 days', '1 week'])
   })
 
-  it('picks tiers, in tier order, and clears them', async () => {
+  it('picks tiers from one menu, in tier order, and clears them', async () => {
     const onChange = vi.fn()
     const { rerender } = render(<FilterBar search={{}} onChange={onChange} />)
-    expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: 'Unlisted' }))
+    screen.getByRole('button', { name: 'Tiers: tracked tiers' }).focus()
+    await userEvent.keyboard('{Enter}')
+    await userEvent.click(await screen.findByRole('menuitemcheckbox', { name: 'Unlisted' }))
     expect(onChange).toHaveBeenLastCalledWith({ tier: ['Unlisted'] })
 
     rerender(<FilterBar search={{ tier: ['Unlisted'] }} onChange={onChange} />)
-    expect(screen.getByRole('button', { name: 'Unlisted' })).toHaveAttribute('aria-pressed', 'true')
-    await userEvent.click(screen.getByRole('button', { name: 'B' }))
+    // The menu stays open while picking
+    await userEvent.click(screen.getByRole('menuitemcheckbox', { name: 'B tier' }))
     expect(onChange).toHaveBeenLastCalledWith({ tier: ['B', 'Unlisted'] })
-    await userEvent.click(screen.getByRole('button', { name: 'Clear' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: /Clear/ }))
     expect(onChange).toHaveBeenLastCalledWith({ tier: undefined })
+  })
+
+  it('names the picked tiers on the button', () => {
+    render(<FilterBar search={{ tier: ['B', 'C'] }} onChange={vi.fn()} />)
+    expect(screen.getByRole('button', { name: 'Tiers: B, C' })).toBeInTheDocument()
   })
 
   it('keeps a trailing space when its own trimmed search lands in the URL', () => {
