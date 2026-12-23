@@ -11,7 +11,7 @@
     }
   },
   "scripts": {
-    "dev": "tsx watch --env-file-if-exists=../.env src/index.ts",
+    "dev": "HOST=127.0.0.1 ALLOW_LOCAL_WRITES=true tsx watch --env-file-if-exists=../.env src/index.ts",
     "build": "tsdown",
     "start": "node --env-file-if-exists=../.env --enable-source-maps dist/index.js",
     "test": "vitest run",
