@@ -10,13 +10,14 @@ import type { Job } from '@/lib/types'
 import type { AppliedStats } from './applied-stats'
 import { tierCounts } from './home-list'
 
+// On phones a cell of one slim strip, a number over its label; a card of its own from sm
 const CARD =
-  'card group/stat flex min-h-32 min-w-0 flex-col p-4 text-left transition-[border-color,transform] duration-150 active:scale-[0.985]'
+  'flex min-w-0 flex-col items-center gap-1.5 py-3 transition-[border-color,transform,background-color] duration-150 max-sm:active:bg-raised max-sm:disabled:bg-transparent sm:card sm:min-h-32 sm:items-stretch sm:gap-0 sm:p-4 sm:text-left sm:active:scale-[0.985]'
 
 function Head({ icon, tone, label }: { icon: Icon; tone: Tone; label: string }) {
   return (
-    <span className="flex items-center gap-2 text-sm font-medium text-dim">
-      <IconTile icon={icon} tone={tone} className="size-7" />
+    <span className="order-last flex items-center gap-2 text-xs text-dim sm:order-none sm:text-sm sm:font-medium">
+      <IconTile icon={icon} tone={tone} className="size-7 max-sm:hidden" />
       {label}
     </span>
   )
@@ -24,13 +25,13 @@ function Head({ icon, tone, label }: { icon: Icon; tone: Tone; label: string }) 
 
 function Value({ children }: { children: ReactNode }) {
   return (
-    <span className="mt-auto pt-3 text-[1.75rem] leading-none font-semibold tracking-[-0.035em]">
-      {children ?? <Skeleton className="h-7 w-12" />}
+    <span className="text-lg leading-none font-semibold tracking-[-0.025em] sm:mt-auto sm:pt-3 sm:text-[1.75rem] sm:tracking-[-0.035em]">
+      {children ?? <Skeleton className="h-4.5 w-8 sm:h-7 sm:w-12" />}
     </span>
   )
 }
 
-const note = 'mt-2 flex h-4 items-center text-xs text-faint'
+const note = 'mt-2 flex h-4 items-center text-xs text-faint max-sm:hidden'
 
 /** Where things stand, each card opening the list behind it. */
 export function Stats({
@@ -54,12 +55,12 @@ export function Stats({
   const week = applied?.weeks.at(-1) ?? []
   const busiest = Math.max(1, ...week.map((d) => d.count))
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+    <div className="grid grid-cols-4 max-sm:card max-sm:divide-x max-sm:divide-line max-sm:overflow-hidden sm:gap-3 lg:gap-4">
       <button
         type="button"
         onClick={onNew}
         disabled={!newCount}
-        className={cn(CARD, 'enabled:hover:border-line-strong disabled:active:scale-100')}
+        className={cn(CARD, 'sm:enabled:hover:border-line-strong sm:disabled:active:scale-100')}
       >
         <Head icon={Sparkle} tone="accent" label="New" />
         <Value>{newCount}</Value>
@@ -68,7 +69,7 @@ export function Stats({
         </span>
       </button>
 
-      <Link to="/jobs" className={cn(CARD, 'hover:border-line-strong')}>
+      <Link to="/jobs" className={cn(CARD, 'sm:hover:border-line-strong')}>
         <Head icon={Briefcase} tone="info" label="Open jobs" />
         <Value>{open?.length}</Value>
         <span className={cn(note, 'gap-0.5')}>
@@ -83,7 +84,11 @@ export function Stats({
         </span>
       </Link>
 
-      <Link to="/jobs" search={{ view: 'saved' }} className={cn(CARD, 'hover:border-line-strong')}>
+      <Link
+        to="/jobs"
+        search={{ view: 'saved' }}
+        className={cn(CARD, 'sm:hover:border-line-strong')}
+      >
         <Head icon={Bookmark} tone="warn" label="Saved" />
         <Value>{savedFailed && !saved ? '–' : saved?.length}</Value>
         <span className={note}>
@@ -96,13 +101,21 @@ export function Stats({
       <Link
         to="/jobs"
         search={{ view: 'applied' }}
-        className={cn(CARD, 'hover:border-line-strong')}
+        className={cn(CARD, 'sm:hover:border-line-strong')}
       >
         <Head icon={Send} tone="go" label="Applied" />
-        <span className="mt-auto flex items-end justify-between gap-3 pt-3">
-          <Value>{applied?.thisWeek}</Value>
+        <span className="flex items-end justify-between gap-3 sm:mt-auto">
+          {/* The strip has no room to say "this week", so it counts them all */}
+          <Value>
+            {applied && (
+              <>
+                <span className="sm:hidden">{applied.total}</span>
+                <span className="max-sm:hidden">{applied.thisWeek}</span>
+              </>
+            )}
+          </Value>
           {/* The days of this week, Monday first */}
-          <span aria-hidden className="flex h-8 items-end gap-[3px]">
+          <span aria-hidden className="flex h-8 items-end gap-[3px] max-sm:hidden">
             {week.map((d) => (
               <span
                 key={d.date}
