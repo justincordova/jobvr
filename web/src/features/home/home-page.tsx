@@ -28,7 +28,6 @@ import { TopJobs } from './top-jobs'
 import { useAppliedStats } from './use-applied-stats'
 
 const SHOWN = 8
-const ASIDE_SHOWN = 4
 const SAVED = { view: 'saved' } as const
 
 /** The dashboard: what's new, what to apply to next, and how it's going. */
@@ -94,6 +93,8 @@ export function HomePage() {
     onHelp: () => setHelpOpen(true),
     onDetails: openDetails,
   })
+  // Two lists share the height that one gets
+  const asideShown = waiting?.length && recent?.length ? 3 : 6
   const detailsJob =
     [...(feed.data?.jobs ?? []), ...(saved.data?.jobs ?? []), ...newJobs, ...(recent ?? [])].find(
       (j) => j.id === detailsId,
@@ -120,74 +121,79 @@ export function HomePage() {
         savedFailed={saved.isError}
         applied={stats}
       />
-      <div className="mt-3 grid items-start gap-3 lg:mt-4 lg:gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
-        {feed.isError && !feed.data ? (
-          <ErrorState
-            error={feed.error}
-            onRetry={() => feed.refetch()}
-            retrying={feed.isFetching}
-          />
-        ) : (
-          <TopJobs
-            jobs={list}
-            total={matching?.length ?? 0}
-            counts={Object.fromEntries(tierCounts(from ?? []).map((t) => [t.tier, t.count]))}
-            filters={filters}
-            onFilters={changeFilters}
-            newCount={newCount}
-            onlyNew={showNew}
-            onOnlyNew={setOnlyNew}
-            busyId={setState.isPending ? setState.variables?.id : undefined}
-            selected={keys.selected}
-            onFocusRow={keys.focusRow}
-            onState={act}
-            onDetails={openDetails}
-          />
-        )}
-        <div className="grid min-w-0 gap-3 md:max-xl:grid-cols-2 lg:gap-4">
-          <Postings />
-          {waiting && waiting.length > 0 && (
-            <Section
-              title="Saved for later"
-              icon={Bookmark}
-              tone="warn"
-              aside={
-                <Link to="/jobs" search={SAVED} className={ASIDE_LINK}>
-                  View all
-                </Link>
-              }
-            >
-              <JobLines
-                jobs={waiting.slice(0, ASIDE_SHOWN)}
-                when={(j) => ({
-                  text: shortAge(j.effectiveAt),
-                  label: `Posted ${new Date(j.effectiveAt).toLocaleString()}`,
-                })}
+      {/* The same four columns as the cards above once they're wide enough, three for the list */}
+      <div className="@container mt-3 lg:mt-4">
+        <div className="grid gap-3 lg:gap-4 @min-[68rem]:grid-cols-4">
+          <div className="grid min-w-0 @min-[68rem]:col-span-3">
+            {feed.isError && !feed.data ? (
+              <ErrorState
+                error={feed.error}
+                onRetry={() => feed.refetch()}
+                retrying={feed.isFetching}
+              />
+            ) : (
+              <TopJobs
+                jobs={list}
+                total={matching?.length ?? 0}
+                counts={Object.fromEntries(tierCounts(from ?? []).map((t) => [t.tier, t.count]))}
+                filters={filters}
+                onFilters={changeFilters}
+                newCount={newCount}
+                onlyNew={showNew}
+                onOnlyNew={setOnlyNew}
+                busyId={setState.isPending ? setState.variables?.id : undefined}
+                selected={keys.selected}
+                onFocusRow={keys.focusRow}
+                onState={act}
                 onDetails={openDetails}
               />
-            </Section>
-          )}
-          {recent && recent.length > 0 && (
-            <Section
-              title="Recently applied"
-              icon={Send}
-              tone="go"
-              aside={
-                <Link to="/jobs" search={{ view: 'applied' }} className={ASIDE_LINK}>
-                  View all
-                </Link>
-              }
-            >
-              <JobLines
-                jobs={recent.slice(0, ASIDE_SHOWN)}
-                when={(j) => ({
-                  text: j.appliedAt ? shortAge(j.appliedAt) : '',
-                  label: j.appliedAt ? `Applied ${new Date(j.appliedAt).toLocaleString()}` : '',
-                })}
-                onDetails={openDetails}
-              />
-            </Section>
-          )}
+            )}
+          </div>
+          <div className="grid min-w-0 gap-3 lg:gap-4 @2xl:grid-cols-2 @2xl:[&>:last-child:nth-child(odd)]:col-span-2 @min-[68rem]:flex @min-[68rem]:flex-col">
+            <Postings />
+            {waiting && waiting.length > 0 && (
+              <Section
+                title="Saved for later"
+                icon={Bookmark}
+                tone="warn"
+                aside={
+                  <Link to="/jobs" search={SAVED} className={ASIDE_LINK}>
+                    View all
+                  </Link>
+                }
+              >
+                <JobLines
+                  jobs={waiting.slice(0, asideShown)}
+                  when={(j) => ({
+                    text: shortAge(j.effectiveAt),
+                    label: `Posted ${new Date(j.effectiveAt).toLocaleString()}`,
+                  })}
+                  onDetails={openDetails}
+                />
+              </Section>
+            )}
+            {recent && recent.length > 0 && (
+              <Section
+                title="Recently applied"
+                icon={Send}
+                tone="go"
+                aside={
+                  <Link to="/jobs" search={{ view: 'applied' }} className={ASIDE_LINK}>
+                    View all
+                  </Link>
+                }
+              >
+                <JobLines
+                  jobs={recent.slice(0, asideShown)}
+                  when={(j) => ({
+                    text: j.appliedAt ? shortAge(j.appliedAt) : '',
+                    label: j.appliedAt ? `Applied ${new Date(j.appliedAt).toLocaleString()}` : '',
+                  })}
+                  onDetails={openDetails}
+                />
+              </Section>
+            )}
+          </div>
         </div>
       </div>
       <Activity stats={stats} failed={failed} />

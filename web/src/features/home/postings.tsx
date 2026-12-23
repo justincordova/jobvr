@@ -25,46 +25,50 @@ export function Postings() {
       title="New postings"
       icon={ChartBar}
       tone="plum"
-      aside={data && <span>{total} in 14 days</span>}
+      className="grow"
+      aside={data && <span>{total} total</span>}
     >
       {data ? (
-        <ol className="flex h-36 gap-1">
-          {days.map((d, i) => {
-            const today = i === days.length - 1
-            return (
-              <li
-                key={d.date}
-                title={`${longDay(d.date)}: ${d.count}`}
-                className="group/day flex min-w-0 flex-1 flex-col justify-end text-center text-[0.6875rem] leading-none"
-              >
-                <span className="sr-only">
-                  {longDay(d.date)}: {d.count}
-                </span>
-                <span
-                  aria-hidden
-                  className={cn('mb-1.5', today ? 'font-semibold text-fg' : 'text-faint')}
+        // Takes up the height the card beside it leaves
+        <div className="relative min-h-36 flex-1 @min-[68rem]:min-h-24">
+          <ol className="absolute inset-0 flex gap-0.5">
+            {days.map((d, i) => {
+              const today = i === days.length - 1
+              return (
+                <li
+                  key={d.date}
+                  title={`${longDay(d.date)}: ${d.count}`}
+                  className="group/day flex min-w-0 flex-1 flex-col justify-end text-center text-[0.6875rem] leading-none"
                 >
-                  {d.count}
-                </span>
-                <span
-                  aria-hidden
-                  className={cn(
-                    'min-h-[3px] rounded-[3px] transition-colors',
-                    today ? 'bg-accent' : 'bg-accent/25 group-hover/day:bg-accent/45',
-                  )}
-                  // The numbers above and the days below take the rest of the height
-                  style={{ height: `${(d.count / most) * 70}%` }}
-                />
-                <span
-                  aria-hidden
-                  className={cn('pt-2', today ? 'font-semibold text-fg' : 'text-faint')}
-                >
-                  {noon(d.date).toLocaleDateString(undefined, { weekday: 'narrow' })}
-                </span>
-              </li>
-            )
-          })}
-        </ol>
+                  <span className="sr-only">
+                    {longDay(d.date)}: {d.count}
+                  </span>
+                  <span
+                    aria-hidden
+                    className={cn('mb-1.5', today ? 'font-semibold text-fg' : 'text-faint')}
+                  >
+                    {d.count}
+                  </span>
+                  <span
+                    aria-hidden
+                    className={cn(
+                      'min-h-[3px] rounded-[3px] transition-colors',
+                      today ? 'bg-accent' : 'bg-accent/25 group-hover/day:bg-accent/45',
+                    )}
+                    // The numbers above and the days below take the rest of the height
+                    style={{ height: `${(d.count / most) * 70}%` }}
+                  />
+                  <span
+                    aria-hidden
+                    className={cn('pt-2', today ? 'font-semibold text-fg' : 'text-faint')}
+                  >
+                    {noon(d.date).toLocaleDateString(undefined, { weekday: 'narrow' })}
+                  </span>
+                </li>
+              )
+            })}
+          </ol>
+        </div>
       ) : isError ? (
         <p className="text-sm text-dim">Couldn’t load the last two weeks.</p>
       ) : (

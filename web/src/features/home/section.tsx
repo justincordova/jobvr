@@ -20,10 +20,12 @@ export function Section({
   children: ReactNode
 }) {
   return (
-    <section aria-label={title} className={cn('card min-w-0 p-4 sm:p-5', className)}>
-      <div className="mb-4 flex items-center gap-2.5">
+    <section aria-label={title} className={cn('card flex min-w-0 flex-col p-4', className)}>
+      <div className="mb-3 flex min-h-9 items-center gap-2.5">
         <IconTile icon={icon} tone={tone} className="size-7" />
-        <h2 className="text-[0.9375rem] font-semibold tracking-[-0.015em]">{title}</h2>
+        <h2 className="text-[0.9375rem] whitespace-nowrap font-semibold tracking-[-0.015em]">
+          {title}
+        </h2>
         {aside && <div className="ml-auto text-sm text-dim">{aside}</div>}
       </div>
       {children}

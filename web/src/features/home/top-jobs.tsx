@@ -54,7 +54,10 @@ export function TopJobs({
     onFilters({ ...filters, tiers: [] })
   }
   return (
-    <section aria-label="Top jobs" className="card @container min-w-0 overflow-hidden">
+    <section
+      aria-label="Top jobs"
+      className="card @container flex min-w-0 flex-col overflow-hidden"
+    >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-line p-4">
         <h2 className="text-base font-semibold tracking-[-0.02em]">Top jobs</h2>
         <div className="order-last flex w-full items-center gap-2 @2xl:order-none @2xl:w-auto">
@@ -132,7 +135,7 @@ export function TopJobs({
         </ul>
       )}
       {jobs && jobs.length > 0 && (
-        <div className="flex items-center justify-between gap-4 border-t border-line px-4 py-3 text-sm text-faint">
+        <div className="mt-auto flex items-center justify-between gap-4 border-t border-line px-4 py-3 text-sm text-faint">
           <span>
             {jobs.length} of {total}
           </span>
