@@ -129,7 +129,8 @@ export function HomePage() {
         open={open}
         openCount={openCount}
         feedFailed={feed.isError}
-        saved={waiting}
+        savedCount={saved.data?.jobs.filter((j) => j.state === 'saved').length}
+        oldest={waiting?.[0]}
         savedFailed={saved.isError}
         applied={stats}
         appliedFailed={failed}

@@ -46,7 +46,7 @@ const list = (jobs: Job[], newJobs: Job[] = [], fresh = newJobs.length) => ({
 const envelope = (data: unknown) => Response.json({ success: true, data, error: null })
 
 /** Home as the router opens it; `feed` null is a server that can't be reached. */
-function openHome(feed: ReturnType<typeof list> | null) {
+function openHome(feed: ReturnType<typeof list> | null, saved = list([])) {
   vi.stubGlobal('scrollTo', vi.fn())
   vi.stubGlobal(
     'ResizeObserver',
@@ -60,6 +60,7 @@ function openHome(feed: ReturnType<typeof list> | null) {
     const url = String(input instanceof Request ? input.url : input)
     if (!feed) return Promise.reject(new TypeError('Failed to fetch'))
     if (url.includes('/postings')) return Promise.resolve(envelope({ days: [] }))
+    if (url.includes('view=saved')) return Promise.resolve(envelope(saved))
     if (url.includes('view=')) return Promise.resolve(envelope(list([])))
     if (url.includes('/api/jobs')) return Promise.resolve(envelope(feed))
     return new Promise(() => {})
@@ -89,6 +90,12 @@ describe('Home', () => {
     await userEvent.setup().click(card)
     await waitFor(() => expect(router.state.location.pathname).toBe('/jobs'))
     expect(router.state.location.search).toEqual({})
+  })
+
+  it('counts saved jobs that have closed, as the Saved list shows them', async () => {
+    openHome(list([]), list([job(1, { state: 'saved', closedAt: '2026-12-21T12:00:00.000Z' })]))
+    const card = await screen.findByRole('link', { name: /Saved\s*1/ })
+    expect(card).toHaveTextContent('None still open')
   })
 
   it('shows every new job from the New card, not only the ones the API names', async () => {

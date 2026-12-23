@@ -72,7 +72,8 @@ export function Stats({
   open,
   openCount,
   feedFailed,
-  saved,
+  savedCount,
+  oldest,
   savedFailed,
   applied,
   appliedFailed,
@@ -84,13 +85,14 @@ export function Stats({
   open: Job[] | undefined
   openCount: number | undefined
   feedFailed: boolean
-  saved: Job[] | undefined
+  savedCount: number | undefined
+  /** The saved one that has been open the longest. */
+  oldest: Job | undefined
   savedFailed: boolean
   applied: AppliedStats | undefined
   appliedFailed: boolean
 }) {
   const tiers = tierCounts(open ?? [])
-  const oldest = saved?.[0]
   const week = applied?.weeks.at(-1) ?? []
   const busiest = Math.max(1, ...week.map((d) => d.count))
   return (
@@ -145,11 +147,15 @@ export function Stats({
       >
         <Head icon={Bookmark} tone="warn" label="Saved" />
         <Value icon={Bookmark} tone="warn" failed={savedFailed}>
-          {saved?.length}
+          {savedCount}
         </Value>
         <span className={note}>
           <span className="truncate">
-            {oldest ? `Oldest posted ${relative(oldest.effectiveAt)}` : saved && 'None waiting'}
+            {oldest
+              ? `Oldest posted ${relative(oldest.effectiveAt)}`
+              : savedCount === 0
+                ? 'None waiting'
+                : savedCount && 'None still open'}
           </span>
         </span>
       </Link>

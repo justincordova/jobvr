@@ -297,7 +297,8 @@ function SettingsForm({
       qc.setQueryData(queryKeys.settings, data)
       commit(data.settings, sent)
       void qc.invalidateQueries({ queryKey: queryKeys.allJobs })
-      toast('Settings saved: they apply from the next poll')
+      void qc.invalidateQueries({ queryKey: queryKeys.postings })
+      toast('Settings saved')
     },
     onError: async (err, { keys }) => {
       if ((err as { status?: number }).status !== 409) {
@@ -750,7 +751,10 @@ function SettingsSkeleton() {
 }
 
 const HEADER = (
-  <PageHeader title="Settings" description="Saved together. Changes apply from the next poll." />
+  <PageHeader
+    title="Settings"
+    description="Your lists change as soon as you save; new jobs follow from the next poll."
+  />
 )
 
 export function SettingsPage() {
