@@ -35,12 +35,13 @@ export function TierMenu({
   className?: string
 }) {
   const active = selected.length > 0
+  const all = selected.length === TIER_FILTERS.length
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          aria-label={`Tiers: ${active ? selected.join(', ') : fallback}`}
+          aria-label={`Tiers: ${all ? 'all' : active ? selected.join(', ') : fallback}`}
           className={cn(
             'inline-flex h-9 items-center gap-2 rounded-md border px-3 text-sm font-medium whitespace-nowrap transition-colors hover:border-line-strong data-[state=open]:border-line-strong pointer-coarse:h-11',
             active
@@ -49,7 +50,7 @@ export function TierMenu({
             className,
           )}
         >
-          {active ? (
+          {active && !all ? (
             <span className="flex gap-1">
               {selected.map((t) => (
                 <TierBadge key={t} tier={t} />
@@ -58,7 +59,7 @@ export function TierMenu({
           ) : (
             <>
               <Layers className="size-4" />
-              Tiers
+              {all ? 'All tiers' : 'Tiers'}
             </>
           )}
           <ChevronDown className="ml-auto size-3.5 opacity-70" />
@@ -66,6 +67,14 @@ export function TierMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="min-w-52">
         <DropdownMenuLabel>Show tiers</DropdownMenuLabel>
+        <DropdownMenuCheckboxItem
+          checked={all}
+          onCheckedChange={() => onChange(all ? undefined : [...TIER_FILTERS])}
+          className="font-medium"
+        >
+          Select all
+        </DropdownMenuCheckboxItem>
+        <DropdownMenuSeparator />
         {TIER_FILTERS.map((t) => (
           <DropdownMenuCheckboxItem
             key={t}

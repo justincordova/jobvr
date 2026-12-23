@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { Job, TierFilter } from '@/lib/types'
+import { type Job, TIER_FILTERS, type TierFilter } from '@/lib/types'
 import { homeList, jobsSearch, loadHomeFilters, saveHomeFilters, tierCounts } from './home-list'
 
 const job = (id: string, tier: TierFilter, day: number) =>
@@ -52,5 +52,6 @@ describe('home filters', () => {
   it('carry over to Jobs, which has no order by tier', () => {
     expect(jobsSearch({ tiers: ['S'], sort: 'newest' })).toEqual({ tier: ['S'], sort: 'newest' })
     expect(jobsSearch({ tiers: [], sort: 'tier' })).toEqual({})
+    expect(jobsSearch({ tiers: [...TIER_FILTERS], sort: 'best' })).toEqual({})
   })
 })

@@ -38,6 +38,22 @@ describe('FilterBar', () => {
     expect(onChange).toHaveBeenLastCalledWith({ tier: undefined })
   })
 
+  it('selects every tier at once, and none again', async () => {
+    const onChange = vi.fn()
+    const { rerender } = render(<FilterBar search={{ tier: ['B'] }} onChange={onChange} />)
+    screen.getByRole('button', { name: 'Tiers: B' }).focus()
+    await userEvent.keyboard('{Enter}')
+    await userEvent.click(await screen.findByRole('menuitemcheckbox', { name: 'Select all' }))
+    const all = ['S', 'A', 'B', 'C', 'D', 'Unlisted'] as const
+    expect(onChange).toHaveBeenLastCalledWith({ tier: all })
+
+    rerender(<FilterBar search={{ tier: [...all] }} onChange={onChange} />)
+    const item = screen.getByRole('menuitemcheckbox', { name: 'Select all' })
+    expect(item).toBeChecked()
+    await userEvent.click(item)
+    expect(onChange).toHaveBeenLastCalledWith({ tier: undefined })
+  })
+
   it('names the picked tiers on the button', () => {
     render(<FilterBar search={{ tier: ['B', 'C'] }} onChange={vi.fn()} />)
     expect(screen.getByRole('button', { name: 'Tiers: B, C' })).toBeInTheDocument()

@@ -29,9 +29,12 @@ export function tierCounts(jobs: readonly Job[]) {
   })).filter((t) => t.count > 0)
 }
 
-/** The same choice on the Jobs page, which has no order by tier. */
+/**
+ * The same choice on the Jobs page, which has no order by tier. Every tier is no filter:
+ * Home only has the tracked ones, and picking them all there would add the rest.
+ */
 export const jobsSearch = ({ tiers, sort }: HomeFilters): FeedSearch => ({
-  ...(tiers.length > 0 && { tier: tiers }),
+  ...(tiers.length > 0 && tiers.length < TIER_FILTERS.length && { tier: tiers }),
   ...(sort === 'newest' && { sort }),
 })
 
