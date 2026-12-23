@@ -57,6 +57,20 @@ const renderRow = (j: Job, highlighted = false) => {
 }
 
 describe('JobRow', () => {
+  it('makes a job from the last day stand out, unless it is dealt with or closed', () => {
+    const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString()
+    const tagged = (over: Partial<Job>, age: string) => {
+      const { unmount } = renderRow(job(over))
+      const found = screen.getByText(age).classList.contains('bg-go')
+      unmount()
+      return found
+    }
+    expect(tagged({ effectiveAt: ago(23) }, '23h')).toBe(true)
+    expect(tagged({ effectiveAt: ago(25) }, '1d')).toBe(false)
+    expect(tagged({ effectiveAt: ago(2), state: 'applied' }, '2h')).toBe(false)
+    expect(tagged({ effectiveAt: ago(2), closedAt: ago(1) }, '2h')).toBe(false)
+  })
+
   it('shows age, salary, tier, and the entry-level badge', () => {
     renderRow(job(), true)
     expect(screen.getByText('2h')).toBeInTheDocument()

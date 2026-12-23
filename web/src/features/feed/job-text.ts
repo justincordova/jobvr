@@ -26,8 +26,13 @@ export function placeSummary(job: Job, shown: number) {
 /** The most years of experience any of its descriptions asks for; 0 when none is named. */
 export const yearsAsked = (job: Job) => Math.max(0, ...job.sources.map((s) => s.requiredYears ?? 0))
 
-/** Under a day reads green, under three days bright, older fades. */
-export const freshness = (iso: string) => {
-  const hours = (Date.now() - new Date(iso).getTime()) / 3_600_000
-  return hours < 24 ? 'text-go' : hours < 72 ? 'text-fg' : 'text-faint'
-}
+const hoursSince = (iso: string) => (Date.now() - new Date(iso).getTime()) / 3_600_000
+
+/** Posted within a day and still there to apply to: the ones worth getting to first. */
+export const isFresh = (job: Job) =>
+  hoursSince(job.effectiveAt) < 24 &&
+  job.closedAt === null &&
+  (job.state === 'new' || job.state === 'saved')
+
+/** Under three days reads bright, older fades. */
+export const ageColor = (iso: string) => (hoursSince(iso) < 72 ? 'text-fg' : 'text-faint')

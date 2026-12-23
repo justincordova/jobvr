@@ -9,7 +9,7 @@ import type { Job } from '@/lib/types'
 import { useWide } from '@/lib/use-media'
 import { FEED_GRID } from './columns'
 import { JobActions } from './job-actions'
-import { freshness, placeSummary, yearsAsked } from './job-text'
+import { ageColor, isFresh, placeSummary, yearsAsked } from './job-text'
 import { JobTitle } from './job-title'
 import { SwipeRow } from './swipe-row'
 
@@ -34,12 +34,20 @@ function Age({ job }: { job: Job }) {
     <time
       dateTime={job.effectiveAt}
       title={`Posted ${new Date(job.effectiveAt).toLocaleString()}`}
-      className={cn('shrink-0 text-right text-sm', freshness(job.effectiveAt))}
+      className={cn(
+        'shrink-0 justify-self-end',
+        isFresh(job)
+          ? 'rounded-full bg-go px-1.5 py-1 text-xs leading-none font-semibold text-ground'
+          : cn('text-sm', ageColor(job.effectiveAt)),
+      )}
     >
       {shortAge(job.effectiveAt)}
     </time>
   )
 }
+
+/** Marks the whole row, so today's jobs stand out while scrolling. */
+const FRESH_ROW = 'bg-go/7 shadow-[inset_3px_0_0_var(--color-go)]'
 
 const NewBadge = () => (
   <span className="shrink-0 rounded-full bg-accent px-1.5 py-[0.1875rem] text-[0.6875rem] leading-none font-semibold text-accent-ink">
@@ -87,7 +95,7 @@ function Facts({ job }: { job: Job }) {
 function WideRow({ job, highlighted, onState, busy, onDetails }: Omit<JobRowProps, OuterProps>) {
   const allPlaces = job.locations.join(' · ')
   return (
-    <div className={cn(FEED_GRID, 'px-4 py-2.5')}>
+    <div className={cn(FEED_GRID, 'px-4 py-2.5', isFresh(job) && FRESH_ROW)}>
       <CompanyMark name={job.companyName} />
       {/* Two lines where there's little room; each block is its own column where there's more */}
       <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-dim @5xl:contents">
@@ -155,7 +163,12 @@ function PhoneRow({ job, highlighted, onState, busy, onDetails }: Omit<JobRowPro
           : undefined
       }
     >
-      <div className="relative grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-3 px-4 py-3.5 transition-colors active:bg-raised/60">
+      <div
+        className={cn(
+          'relative grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-3 px-4 py-3.5 transition-colors active:bg-raised/60',
+          isFresh(job) && FRESH_ROW,
+        )}
+      >
         <CompanyMark name={job.companyName} className="size-10 text-base" />
         <div className="min-w-0 text-sm text-dim">
           <JobTitle job={job} onDetails={onDetails} />
