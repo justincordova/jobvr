@@ -44,6 +44,13 @@ const dateFormatter = new Intl.DateTimeFormat("en-CA", {
   hourCycle: "h23",
 });
 
+/** The Eastern calendar day as "2026-12-23". */
+export const easternDate = (date: Date): string => {
+  const parts = dateFormatter.formatToParts(date);
+  const get = (type: string) => parts.find((p) => p.type === type)?.value;
+  return `${get("year")}-${get("month")}-${get("day")}`;
+};
+
 /** The instant of 00:00 America/New_York on the Eastern calendar day containing `date`. */
 export const startOfEasternDay = (date: Date): Date => {
   const get = (parts: Intl.DateTimeFormatPart[], type: string) =>

@@ -1,5 +1,5 @@
 import type { RouteHandler } from "@hono/zod-openapi";
-import { getJobDetails, listJobs, markVisit, setJobState } from "@jobvr/core";
+import { getJobDetails, listJobs, markVisit, postingsPerDay, setJobState } from "@jobvr/core";
 import type { AppBindings } from "@/lib/create-app";
 import { ok } from "@/utils/response";
 import type * as routes from "./routes";
@@ -19,6 +19,11 @@ export const listHandler: RouteHandler<typeof routes.list, AppBindings> = async 
     },
     { count: result.jobs.length },
   );
+};
+
+export const postingsHandler: RouteHandler<typeof routes.postings, AppBindings> = async (c) => {
+  const { database, registry, now } = c.var.deps;
+  return ok(c, { days: await postingsPerDay(database.db, registry, now()) });
 };
 
 export const visitHandler: RouteHandler<typeof routes.visit, AppBindings> = async (c) => {

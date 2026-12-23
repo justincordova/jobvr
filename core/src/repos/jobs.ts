@@ -13,7 +13,7 @@ import {
 } from "../matching";
 import { normalizeCompanyName, tokenize } from "../normalize";
 import { byRank, rankScore } from "../rank";
-import { startOfEasternDay } from "../schedule";
+import { easternDate, startOfEasternDay } from "../schedule";
 import { REMOTE_US_LABEL, type Settings } from "../settings";
 import { getAdapter } from "../sources/registry";
 import type { Registry } from "../sources/types";
@@ -511,6 +511,49 @@ export const listJobs = async (
     newSinceLastVisit,
     newJobs,
   };
+};
+
+export const POSTING_DAYS = 14;
+
+export interface PostingDay {
+  /** Eastern calendar day, "2026-12-23". */
+  date: string;
+  count: number;
+}
+
+/**
+ * Roles posted on each of the last POSTING_DAYS days, oldest first, today included.
+ * Every state counts, closed ones too: hiding or applying doesn't change when a role
+ * was posted.
+ */
+export const postingsPerDay = async (
+  db: DbOrTx,
+  registry: Registry,
+  now: Date,
+): Promise<PostingDay[]> => {
+  const { settings: s } = await getSettingsState(db);
+  const kindOf = kindLookup(registry);
+  const today = easternDate(now);
+  const dates = Array.from({ length: POSTING_DAYS }, (_, i) => {
+    const day = new Date(`${today}T00:00:00Z`);
+    day.setUTCDate(day.getUTCDate() - (POSTING_DAYS - 1 - i));
+    return day.toISOString().slice(0, 10);
+  });
+  // One day more than shown, so a daylight-saving change can't cut the first day short
+  const since = new Date(now.getTime() - (POSTING_DAYS + 1) * 24 * HOUR);
+  const recent = (await loadJobViews(db, gte(jobs.effectiveAt, since))).filter(
+    (j) =>
+      s.tiersToTrack.includes(j.tier) &&
+      (!s.entryLevelOnly || isEntryLevelJob(j, s, kindOf)) &&
+      isVisible({ ...j, closedAt: null }, s, kindOf),
+  );
+  const counts = new Map(dates.map((date) => [date, 0]));
+  for (const j of collapseReposts(recent, s)) {
+    const date = easternDate(j.effectiveAt);
+    const count = counts.get(date);
+    if (count !== undefined) counts.set(date, count + 1);
+  }
+  return dates.map((date) => ({ date, count: counts.get(date) ?? 0 }));
 };
 
 export const markVisit = (db: DbOrTx, now: Date): Promise<void> =>

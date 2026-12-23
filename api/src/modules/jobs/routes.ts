@@ -14,6 +14,7 @@ import {
   JobListResponse,
   JobParams,
   JobStateBody,
+  PostingsResponse,
 } from "./schemas";
 
 const tags = ["jobs"];
@@ -28,6 +29,18 @@ export const list = createRoute({
   responses: {
     200: json(JobListResponse, "Jobs, newest first"),
     400: validationError,
+    ...commonErrors,
+  },
+});
+
+export const postings = createRoute({
+  operationId: "listPostings",
+  method: "get",
+  path: "/postings",
+  tags,
+  summary: "Roles posted per day over the last two weeks",
+  responses: {
+    200: json(PostingsResponse, "Counts by Eastern day, oldest first"),
     ...commonErrors,
   },
 });

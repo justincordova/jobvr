@@ -79,6 +79,12 @@ export const JobListResponse = envelope(
   }),
 );
 
+export const PostingsResponse = envelope(
+  z.object({
+    days: z.array(z.object({ date: z.iso.date(), count: z.number().int() })),
+  }),
+);
+
 export const JobDetailsResponse = envelope(
   z
     .object({

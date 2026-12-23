@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inQuietHours, isDue, startOfEasternDay } from "./schedule";
+import { easternDate, inQuietHours, isDue, startOfEasternDay } from "./schedule";
 
 describe("isDue", () => {
   const now = new Date("2026-11-12T12:00:00Z");
@@ -8,6 +8,14 @@ describe("isDue", () => {
     expect(isDue(null, 15 * 60_000, now)).toBe(true);
     expect(isDue(ago(14 * 60_000), 15 * 60_000, now)).toBe(true);
     expect(isDue(ago(13 * 60_000 + 59_000), 15 * 60_000, now)).toBe(false);
+  });
+});
+
+describe("easternDate", () => {
+  it("names the Eastern day, not the UTC one", () => {
+    expect(easternDate(new Date("2026-11-13T04:59:00Z"))).toBe("2026-11-12");
+    expect(easternDate(new Date("2026-11-13T05:00:00Z"))).toBe("2026-11-13");
+    expect(easternDate(new Date("2026-07-02T04:00:00Z"))).toBe("2026-07-02");
   });
 });
 

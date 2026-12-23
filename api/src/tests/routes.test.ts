@@ -1,4 +1,4 @@
-import { schema } from "@jobvr/core";
+import { easternDate, schema } from "@jobvr/core";
 import { eq } from "drizzle-orm";
 import { testClient } from "hono/testing";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -271,6 +271,26 @@ describe("jobs routes", () => {
     }>(await client.api.jobs.$get({ query: { q: "no such role" } }));
     expect(filtered.data.jobs).toHaveLength(0);
     expect(filtered.data.newJobs.map((j) => j.id)).toEqual(["gh:new"]);
+  });
+
+  it("counts the roles posted each day, whatever was done with them since", async () => {
+    await insertJob("gh:1", { effectiveAt: at(1) });
+    await insertJob("gh:2", { effectiveAt: at(25), state: "applied", appliedAt: at(2) });
+    await insertJob("gh:3", { effectiveAt: at(25), state: "hidden" });
+    await insertJob("gh:4", { effectiveAt: at(25), closedAt: at(1) });
+    await insertJob("gh:elsewhere", { effectiveAt: at(25), locations: ["Austin, TX"] });
+    await insertJob("gh:old", { effectiveAt: at(24 * 20) });
+
+    const res = await client.api.jobs.postings.$get();
+    expect(res.status).toBe(200);
+    const { data } = await body<{ data: { days: { date: string; count: number }[] } }>(res);
+    expect(data.days).toHaveLength(14);
+    const day = (hoursAgo: number) =>
+      data.days.find((d) => d.date === easternDate(at(hoursAgo)))?.count;
+    expect(data.days.at(-1)?.date).toBe(easternDate(ctx.clock));
+    expect(day(1)).toBe(1);
+    expect(day(25)).toBe(3);
+    expect(data.days.reduce((n, d) => n + d.count, 0)).toBe(4);
   });
 
   it("saves, hides, marks applied, and moves a job back", async () => {
