@@ -34,6 +34,9 @@ services:
       # Supabase signs its certificate itself
       NODE_EXTRA_CA_CERTS: /certs/supabase-ca.crt
       SCHEDULER_ENABLED: "true"
+      CONTROL_DIR: /control
+      # true on a laptop: closing the lid turns jobvr off instead of pausing it
+      STOP_AFTER_SLEEP: ${STOP_AFTER_SLEEP:-false}
       AUTH_MODE: none
       # The app is same-origin behind Tailscale; .env.example's localhost origins are for
       # development and would let a localhost page on any tailnet device read and write jobvr
@@ -48,6 +51,7 @@ services:
     volumes:
       - ./deploy/supabase-ca.crt:/certs/supabase-ca.crt:ro
       - ./deploy:/scripts:ro
+      - control:/control
     restart: "no"
     logging: *logging
 
@@ -66,6 +70,7 @@ services:
       - tsstate:/var/lib/tailscale
       - ./deploy/tailscale:/config:ro
       - ./deploy:/scripts:ro
+      - control:/control:ro
     depends_on:
       - app
     restart: "no"
@@ -82,10 +87,13 @@ services:
     volumes:
       # The folder, not the file: a file mount keeps the old copy after git pull replaces it
       - ./deploy:/scripts:ro
+      - control:/control:ro
       # Point BACKUP_DIR at a synced folder (OneDrive/Dropbox) for off-machine copies
       - ${BACKUP_DIR:-./backups}:/backups
     restart: "no"
     logging: *logging
 
 volumes:
+  # How the app turns off all three: see deploy/keep-running.sh
+  control:
   tsstate:

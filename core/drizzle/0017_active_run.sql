@@ -1,0 +1,1 @@
+ALTER TABLE "settings" ADD COLUMN "active_run" text;

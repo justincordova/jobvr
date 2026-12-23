@@ -43,6 +43,8 @@ export const settings = pgTable(
     backupAlertAt: ts("backup_alert_at"),
     /** ATS sources that look down, by id (see `SourceOutage`); cleared once a board answers. */
     sourceOutages: jsonb("source_outages").notNull().default({}),
+    /** The start (a random id) that runs jobvr: every other copy turns itself off. */
+    activeRun: text("active_run"),
   },
   (t) => [check("settings_single_row", sql`${t.id} = 1`)],
 );

@@ -95,6 +95,15 @@ export const EnvSchema = z.object({
     .enum(["true", "false"])
     .default("false")
     .transform((value) => value === "true"),
+  /** Set by deploy/keep-running.sh: one id per container start, kept through crash restarts. */
+  RUN_ID: z.string().optional(),
+  /** Folder shared with the other containers, where jobvr turns itself off. Unset: it never does. */
+  CONTROL_DIR: z.string().optional(),
+  /** Turns jobvr off when the machine has been asleep (a closed laptop lid). */
+  STOP_AFTER_SLEEP: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((value) => value === "true"),
   /** Built SPA served by the API (relative to the working directory). */
   WEB_DIST_DIR: z.string().min(1).default("../web/dist"),
   /** Drizzle migrations folder (relative to the working directory). */

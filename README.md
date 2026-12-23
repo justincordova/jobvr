@@ -141,15 +141,17 @@ Update: `git pull && pnpm app:up`.
 
 ### Switch machines
 
-Stop jobvr on one machine, then start it on the other. It has the same jobs, marks
-and settings, the same Tailscale address, and polls on start if one is due.
+Start jobvr on the machine you want it on. The one that had it notices within about
+half a minute and turns itself off. The new one has the same jobs, marks and settings, the
+same Tailscale address, and polls on start if one is due.
 
-- Shutting a machine down (or quitting Docker) counts as stopping it: jobvr stays
-  off until you start it again. Crashes still restart it (`deploy/keep-running.sh`).
-- Sleep, like a closed laptop lid, only pauses it: it carries on after waking. Stop it
-  if the other machine has taken over in the meantime.
-- Both on at once doesn't harm the data (polls and pushes take a lock in the
-  database), but the phone's address flips between them until one is stopped.
+- Off means off: it stays that way until you start it again, also after a shutdown or
+  when Docker restarts. Crashes still restart it (`deploy/keep-running.sh`).
+- On a laptop, set `STOP_AFTER_SLEEP=true` in its `.env`: closing the lid then turns jobvr
+  off for good instead of pausing it. It turns off as the machine wakes, since nothing
+  runs during sleep.
+- A machine that's offline can't notice the other one until it's back online. Both on at
+  once doesn't harm the data (polls and pushes take a lock in the database).
 - After an update, `git pull && pnpm app:up` on both.
 - A new machine needs the repo, the same `.env`, and a copy of the `tsstate`
   volume (the Tailscale identity); without it the node comes up as `jobvr-1`.

@@ -12,6 +12,7 @@ import { adapters } from "@jobvr/poller";
 import { createApp } from "@/app";
 import { env } from "@/config/env";
 import { activityLog, logger } from "@/lib/logger";
+import { createTakeover, type StandDownReason } from "@/lib/takeover";
 import { startScheduler } from "@/scheduler";
 
 // Must stay below the orchestrator's kill timeout (Docker/compose default: 10s)
@@ -68,6 +69,25 @@ log.info(
   `database ready (${describeDb(env.DATABASE_URL)}, migrations applied in ${formatDuration(performance.now() - migrateStarted)})`,
 );
 
+const exit = (code: number): never => {
+  logger.flush();
+  process.exit(code);
+};
+
+let standDown = (_: StandDownReason): void => exit(0);
+const takeover =
+  env.RUN_ID && env.CONTROL_DIR
+    ? createTakeover({
+        db: database.db,
+        runId: env.RUN_ID,
+        dir: env.CONTROL_DIR,
+        stopAfterSleep: env.STOP_AFTER_SLEEP,
+        onStandDown: (reason) => standDown(reason),
+        log,
+      })
+    : null;
+await takeover?.start();
+
 const tierRater = env.OPENAI_API_KEY
   ? createOpenAiTierRater({ apiKey: env.OPENAI_API_KEY, model: env.OPENAI_MODEL })
   : null;
@@ -115,11 +135,6 @@ const server = serve({ fetch: app.fetch, port: env.PORT, hostname: env.HOST }, (
   );
 }) as Server;
 
-const exit = (code: number): never => {
-  logger.flush();
-  process.exit(code);
-};
-
 let portRetries = 0;
 server.on("error", (err: NodeJS.ErrnoException) => {
   if (
@@ -144,10 +159,11 @@ server.on("error", (err: NodeJS.ErrnoException) => {
 
 let shuttingDown = false;
 
-function shutdown(reason: NodeJS.Signals | "hung scheduler tick"): void {
+function shutdown(reason: NodeJS.Signals | "hung scheduler tick" | StandDownReason): void {
   if (shuttingDown) return;
   shuttingDown = true;
-  log.info({ reason }, `${reason} received, shutting down`);
+  takeover?.stop();
+  log.info({ reason }, `${reason}: shutting down`);
 
   // Hard stop if in-flight requests (or anything else) outlive the grace period
   setTimeout(() => {
@@ -167,6 +183,7 @@ function shutdown(reason: NodeJS.Signals | "hung scheduler tick"): void {
   });
 }
 
+standDown = shutdown;
 process.once("SIGINT", shutdown);
 process.once("SIGTERM", shutdown);
 

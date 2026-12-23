@@ -41,6 +41,9 @@ COPY --from=build /app/api/dist ./dist
 COPY --from=build /app/core/drizzle /app/core/drizzle
 COPY --from=build /app/web/dist /app/web/dist
 
+# Where the app turns the containers off (a volume in docker-compose.yml, owned as it is here)
+RUN mkdir /control && chown node:node /control
+
 USER node
 EXPOSE 3000
 

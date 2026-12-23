@@ -42,6 +42,12 @@ if [ "${1:-}" = "--once" ]; then
   exit
 fi
 
+# Once per container start, not each time the script starts itself again below
+if [ -z "${STARTED:-}" ]; then
+  touch /tmp/started
+  export STARTED=1
+fi
+
 # A dump cut off by a restart leaves its .tmp behind; KEEP pruning never matches those
 rm -f /backups/jobvr-*.dump.tmp
 
@@ -58,7 +64,11 @@ while [ "$(date +%s)" -lt "$next" ]; do
     echo "no backup in the last 25 h; taking one now"
     backup || true
   fi
-  sleep 300
+  for _ in {1..60}; do
+    sleep 5
+    # The app turned jobvr off on this machine: see keep-running.sh
+    if [ /control/off -nt /tmp/started ]; then exit 0; fi
+  done
 done
 # Fresh copies of the script (deploy/ is mounted as a folder), so a `git pull`
 # reaches the backup service without recreating it. A failed night is

@@ -156,3 +156,17 @@ export const setSettingsTimestamp = async (
     .set({ [field]: at })
     .where(eq(settings.id, 1));
 };
+
+/** Makes this start the one that runs jobvr, whichever machine had it before. */
+export const claimActiveRun = async (db: DbOrTx, runId: string): Promise<void> => {
+  await ensureRow(db);
+  await db.update(settings).set({ activeRun: runId }).where(eq(settings.id, 1));
+};
+
+export const activeRun = async (db: DbOrTx): Promise<string | null> => {
+  const [row] = await db
+    .select({ activeRun: settings.activeRun })
+    .from(settings)
+    .where(eq(settings.id, 1));
+  return row?.activeRun ?? null;
+};
