@@ -12,6 +12,8 @@ import {
 import {
   AddJobBody,
   AddJobResponse,
+  HideJobsBody,
+  HideJobsResponse,
   JobDetailsResponse,
   JobListQuery,
   JobListResponse,
@@ -72,6 +74,22 @@ export const add = createRoute({
     200: json(AddJobResponse, "What was added or marked"),
     400: validationError,
     409: conflict,
+    ...bodyErrors,
+    ...writeErrors,
+    ...commonErrors,
+  },
+});
+
+export const hide = createRoute({
+  operationId: "hideJobs",
+  method: "post",
+  path: "/hide",
+  tags,
+  summary: "Hide many jobs at once, or put them back",
+  request: { body: { ...json(HideJobsBody, "Which jobs"), required: true } },
+  responses: {
+    200: json(HideJobsResponse, "The jobs that changed"),
+    400: validationError,
     ...bodyErrors,
     ...writeErrors,
     ...commonErrors,

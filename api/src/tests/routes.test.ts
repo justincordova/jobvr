@@ -356,6 +356,31 @@ describe("jobs routes", () => {
   });
 });
 
+describe("hiding many jobs", () => {
+  it("hides only new ones, and Undo puts back only what it hid", async () => {
+    await insertJob("gh:1");
+    await insertJob("gh:2");
+    await insertJob("gh:saved", { state: "saved" });
+    await insertJob("gh:applied", { state: "applied" });
+    await insertJob("gh:hidden", { state: "hidden" });
+    await insertJob("gh:other");
+    const states = async () =>
+      Object.fromEntries(
+        (await ctx.database.db.select().from(schema.jobs)).map((j) => [j.id, j.state]),
+      );
+    const before = await states();
+    const ids = ["gh:1", "gh:2", "gh:saved", "gh:applied", "gh:hidden", "gh:gone"];
+
+    const res = await client.api.jobs.hide.$post({ json: { ids, hidden: true } });
+    const { data } = await body<{ data: { ids: string[] } }>(res);
+    expect(data.ids.sort()).toEqual(["gh:1", "gh:2"]);
+    expect(await states()).toEqual({ ...before, "gh:1": "hidden", "gh:2": "hidden" });
+
+    await client.api.jobs.hide.$post({ json: { ids: data.ids, hidden: false } });
+    expect(await states()).toEqual(before);
+  });
+});
+
 describe("adding a job by link", () => {
   const url = "https://jobright.ai/jobs/info/6afcd0bbe8a9612f4e0dbd32";
 

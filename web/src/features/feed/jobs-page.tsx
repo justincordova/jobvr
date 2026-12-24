@@ -21,6 +21,7 @@ import type { Job } from '@/lib/types'
 import { AddJobDialog } from './add-job-dialog'
 import { FEED_GRID } from './columns'
 import { FilterBar } from './filter-bar'
+import { HideAllDialog } from './hide-all-dialog'
 import { JobDetailsDialog } from './job-details'
 import { JobRow } from './job-row'
 import {
@@ -109,6 +110,7 @@ function JobList({ search }: { search: FeedSearch }) {
   const navigate = useNavigate()
   const [helpOpen, setHelpOpen] = useState(false)
   const [adding, setAdding] = useState(false)
+  const [hidingAll, setHidingAll] = useState(false)
   const [detailsId, setDetailsId] = useState<string | null>(null)
   const baseQuery = toJobQuery(search)
   const view = search.view ?? 'feed'
@@ -171,6 +173,7 @@ function JobList({ search }: { search: FeedSearch }) {
   // Rows just acted on leave the list before the refetch lowers `total`
   const total = (jobs.data?.total ?? 0) - ((jobs.data?.jobs.length ?? 0) - list.length)
   const narrowAge = (search.age ?? DEFAULT_AGE) !== 'all'
+  const hideable = view === 'feed' ? list.filter((j) => j.state === 'new') : []
   const refreshing = jobs.isFetching && !jobs.isPending
 
   return (
@@ -217,6 +220,16 @@ function JobList({ search }: { search: FeedSearch }) {
                 ?
               </kbd>
             </button>
+            {hideable.length > 0 && (
+              <Button
+                variant="ghost"
+                // The rows on screen belong to the last filter until the new list loads
+                disabled={jobs.isPlaceholderData}
+                onClick={() => setHidingAll(true)}
+              >
+                <EyeOff /> Hide all
+              </Button>
+            )}
             {view === 'applied' && (
               <Button variant="primary" onClick={() => setAdding(true)}>
                 <Plus /> Add job
@@ -224,6 +237,12 @@ function JobList({ search }: { search: FeedSearch }) {
             )}
           </>
         }
+      />
+      <HideAllDialog
+        jobs={hideable}
+        filtered={filtered || narrowAge}
+        open={hidingAll}
+        onOpenChange={setHidingAll}
       />
       <AddJobDialog open={adding} onOpenChange={setAdding} />
       <ShortcutsDialog open={helpOpen} onOpenChange={setHelpOpen} />

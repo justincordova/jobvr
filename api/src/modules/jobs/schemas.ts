@@ -111,6 +111,17 @@ export const JobParams = z.object({
 
 export const JobStateBody = z.object({ state: z.enum(JOB_STATES) }).openapi("JobStateBody");
 
+export const HideJobsBody = z
+  .object({
+    ids: z.array(z.string().min(1).max(200)).min(1).max(MAX_JOBS_LIMIT),
+    /** false puts hidden jobs back (Undo). */
+    hidden: z.boolean(),
+  })
+  .openapi("HideJobsBody");
+
+/** The jobs that changed: saved and applied ones are left alone. */
+export const HideJobsResponse = envelope(z.object({ ids: z.array(z.string()) }));
+
 export const AddJobBody = z
   .object({
     url: z

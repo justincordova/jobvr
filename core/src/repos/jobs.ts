@@ -577,6 +577,25 @@ export const setJobState = async (
   if (!row) throw new NotFoundError("Job not found");
 };
 
+/**
+ * Hides many jobs at once, or puts them back (`hidden: false`, its Undo). Saved and
+ * applied jobs are never touched. Returns the ids that changed, for the Undo.
+ */
+export const setJobsHidden = async (
+  db: DbOrTx,
+  ids: readonly string[],
+  hidden: boolean,
+  now: Date,
+): Promise<string[]> => {
+  if (ids.length === 0) return [];
+  const rows = await db
+    .update(jobs)
+    .set({ state: hidden ? "hidden" : "new", updatedAt: now })
+    .where(and(inArray(jobs.id, [...ids]), eq(jobs.state, hidden ? "new" : "hidden")))
+    .returning({ id: jobs.id });
+  return rows.map((r) => r.id);
+};
+
 export interface JobDetails {
   id: string;
   /** The source the description came from (null when none has one). */

@@ -6,6 +6,7 @@ import {
   markVisit,
   postingsPerDay,
   setJobState,
+  setJobsHidden,
 } from "@jobvr/core";
 import { env } from "@/config/env";
 import type { AppBindings } from "@/lib/create-app";
@@ -61,6 +62,12 @@ export const addHandler: RouteHandler<typeof routes.add, AppBindings> = async (c
       ? { outcome: result.outcome, job: null, earlierAppliedAt: null }
       : { ...result, earlierAppliedAt: isoOrNull(result.earlierAppliedAt) },
   );
+};
+
+export const hideHandler: RouteHandler<typeof routes.hide, AppBindings> = async (c) => {
+  const { database, now } = c.var.deps;
+  const { ids, hidden } = c.req.valid("json");
+  return ok(c, { ids: await setJobsHidden(database.db, ids, hidden, now()) });
 };
 
 export const setStateHandler: RouteHandler<typeof routes.setState, AppBindings> = async (c) => {

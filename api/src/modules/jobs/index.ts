@@ -8,6 +8,7 @@ const jobsRouter = createRouter()
   .openapi(routes.postings, handlers.postingsHandler)
   .openapi(routes.visit, handlers.visitHandler)
   .openapi(routes.add, handlers.addHandler)
+  .openapi(routes.hide, handlers.hideHandler)
   .openapi(routes.details, handlers.detailsHandler)
   .openapi(routes.setState, handlers.setStateHandler);
 
