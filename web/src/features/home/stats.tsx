@@ -168,14 +168,8 @@ export function Stats({
       >
         <Head icon={Send} tone="go" label="Applied" />
         <span className="flex items-end justify-between gap-3 sm:mt-auto">
-          {/* The strip has no room to say "this week", so it counts them all */}
           <Value icon={Send} tone="go" failed={appliedFailed}>
-            {applied && (
-              <>
-                <span className="sm:hidden">{applied.total}</span>
-                <span className="max-sm:hidden">{applied.thisWeek}</span>
-              </>
-            )}
+            {applied?.total}
           </Value>
           {/* The days of this week, Monday first */}
           <span aria-hidden className="flex h-8 items-end gap-[3px] max-sm:hidden">
@@ -191,7 +185,9 @@ export function Stats({
             ))}
           </span>
         </span>
-        <span className={note}>{applied && `this week, ${applied.lastWeek} last`}</span>
+        <span className={note}>
+          {applied && `${applied.thisWeek} this week, ${applied.lastWeek} last`}
+        </span>
       </Link>
     </div>
   )

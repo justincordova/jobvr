@@ -213,13 +213,7 @@ const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`
 export function Activity({ stats, failed }: { stats: AppliedStats | undefined; failed: boolean }) {
   const { ref, weeks, cell } = useWeeksThatFit()
   return (
-    <Section
-      title="Activity"
-      icon={Fire}
-      tone="stop"
-      aside={stats && stats.total > 0 && `${stats.total} applied in all`}
-      className="mt-3 lg:mt-4"
-    >
+    <Section title="Activity" icon={Fire} tone="stop" className="mt-3 lg:mt-4">
       {!stats ? (
         failed ? (
           <p className="text-sm text-dim">Couldn’t load your applications.</p>
@@ -234,6 +228,12 @@ export function Activity({ stats, failed }: { stats: AppliedStats | undefined; f
         <>
           <div className="grid grid-cols-1 gap-x-10 gap-y-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,39rem)] lg:items-center">
             <dl className="grid grid-cols-2 gap-x-6 gap-y-5 sm:max-lg:grid-cols-4">
+              <div className="col-span-full">
+                <dt className="text-xs text-faint">Total applied</dt>
+                <dd className="mt-1.5 text-[2.75rem] leading-none font-semibold tracking-[-0.04em]">
+                  {stats.total}
+                </dd>
+              </div>
               <Stat value={days(stats.streak)} label="Streak" />
               <Stat
                 value={String(stats.today)}
