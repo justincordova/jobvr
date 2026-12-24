@@ -159,6 +159,7 @@ export const addAppliedJob = async (
         url: listing.url,
         urlKey: urlKey(listing.url),
         title: listing.title,
+        // Null unless its list named it: the poll then doesn't close it for being off the list
         category: listing.meta?.category ?? null,
         postedAt: listing.postedAt,
         postedAtPrecision: listing.postedAtPrecision,

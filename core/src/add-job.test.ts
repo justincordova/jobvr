@@ -5,8 +5,9 @@ import type { Database } from "./db/client";
 import { companies, jobSources, jobs, settings } from "./db/schema";
 import { InvalidError } from "./errors";
 import { HttpError } from "./http";
+import { runPoll } from "./poll/run-poll";
 import { createCompany } from "./repos/companies";
-import type { SourceAdapter, SourceJob } from "./sources/types";
+import type { FetchResult, SourceAdapter, SourceJob } from "./sources/types";
 import { createTestDatabase, fakeHttp } from "./testing";
 
 const NOW = new Date("2026-12-24T18:00:00Z");
@@ -15,13 +16,14 @@ const LINK = "https://list.example/jobs/abc";
 
 let page: SourceJob | null | Error;
 let reads = 0;
+let listed: FetchResult = { status: "not_modified" };
 const list: SourceAdapter = {
   id: "jobright",
   label: "Jobright",
   kind: "aggregator",
   idPrefix: "jr",
   concurrency: 1,
-  fetch: async () => ({ status: "not_modified" }),
+  fetch: async () => listed,
   jobIdInLink: (url) => /^https:\/\/list\.example\/jobs\/(\w+)/.exec(url)?.[1] ?? null,
   fetchJob: async () => {
     reads++;
@@ -141,6 +143,25 @@ describe("addAppliedJob", () => {
     expect(await add({ details })).toMatchObject({ outcome: "added", job: { id: "jr:abc" } });
     expect(reads).toBe(0);
     expect(await all()).toMatchObject([{ title: "Developer", locations: [], state: "applied" }]);
+  });
+
+  it("stays open while its list never had it, and closes once it was listed and dropped", async () => {
+    await add();
+    const poll = async (rows: SourceJob[]) => {
+      listed = { status: "ok", etag: null, jobs: rows, invalidCount: 0 };
+      await runPoll({ database, registry: [list], http, force: true, now: () => NOW });
+      return (await all()).find((j) => j.id === "jr:abc");
+    };
+    const row = (id: string): SourceJob => ({
+      ...(page as SourceJob),
+      sourceJobId: id,
+      title: `Software Engineer ${id}`,
+      url: `https://list.example/jobs/${id}`,
+      meta: { active: true, visible: true, category: "Software Engineering" },
+    });
+    expect((await poll([row("other")]))?.closedAt).toBeNull();
+    expect((await poll([row("other"), row("abc")]))?.closedAt).toBeNull();
+    expect(await poll([row("other")])).toMatchObject({ state: "applied", closedAt: NOW });
   });
 
   it("refuses text that isn't a link, and links it can't read", async () => {

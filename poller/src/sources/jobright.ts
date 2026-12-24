@@ -152,7 +152,6 @@ export const jobrightJob = (html: string, id: string, now: Date): SourceJob | nu
     url: jobPageUrl(id),
     postedAt: day ? new Date(`${day}T00:00:00Z`) : now,
     postedAtPrecision: "day",
-    meta: { category: "Software Engineering" },
     ...jobrightDetail(html),
   });
   return parsed.success ? parsed.data : null;

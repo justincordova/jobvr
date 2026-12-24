@@ -486,7 +486,10 @@ const applyClosures = async (
       // Listed but failed validation this time: no telling whether it's still open
       if (unknown.has(r.sourceJobId.toLowerCase())) continue;
       const live = liveKeys.has(r.sourceJobId);
-      if (closeMissing && !live && !r.removedAt) toRemove.push(r.sourceJobId);
+      // Added by link and never on the list (which gives every row a category, see
+      // `addAppliedJob`): missing from it says nothing
+      const neverListed = Boolean(target.adapter.fetchJob) && r.category === null;
+      if (closeMissing && !live && !r.removedAt && !neverListed) toRemove.push(r.sourceJobId);
       if (live && r.removedAt) toRevive.push(r.sourceJobId);
     }
   }
