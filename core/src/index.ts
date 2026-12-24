@@ -1,4 +1,5 @@
 export * from "./add-company";
+export * from "./add-job";
 export * from "./auto-add";
 export * from "./backup-check";
 export * from "./constants";

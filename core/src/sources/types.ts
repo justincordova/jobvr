@@ -99,6 +99,10 @@ export interface SourceAdapter {
    * a job they found takes the link of any other list that has it.
    */
   indirectLinks?: boolean;
+  /** The job id in a link someone pastes to add a job (see `addAppliedJob`), else null. */
+  jobIdInLink?(url: string): string | null;
+  /** That job, read from its page or list; null when neither can be read or has it. */
+  fetchJob?(sourceJobId: string, ctx: ProbeCtx): Promise<SourceJob | null>;
   /** ATS adapters only. */
   parseUrl?(url: string): ParsedUrl | null;
   /** ATS adapters only: the board slug in a board or job link on this ATS, else null. */

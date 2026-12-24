@@ -1,9 +1,22 @@
 import type { RouteHandler } from "@hono/zod-openapi";
-import { getJobDetails, listJobs, markVisit, postingsPerDay, setJobState } from "@jobvr/core";
+import {
+  addAppliedJob,
+  getJobDetails,
+  listJobs,
+  markVisit,
+  postingsPerDay,
+  setJobState,
+} from "@jobvr/core";
+import { env } from "@/config/env";
 import type { AppBindings } from "@/lib/create-app";
+import { logger } from "@/lib/logger";
+import { isoOrNull } from "@/lib/routes";
 import { ok } from "@/utils/response";
 import type * as routes from "./routes";
 import { toJobDto } from "./services";
+
+/** How long adding a job tries to read its page, so the answer beats the request timeout. */
+const READ_BUDGET_MS = env.REQUEST_TIMEOUT_MS - 10_000;
 
 export const listHandler: RouteHandler<typeof routes.list, AppBindings> = async (c) => {
   const { database, registry, now } = c.var.deps;
@@ -30,6 +43,24 @@ export const visitHandler: RouteHandler<typeof routes.visit, AppBindings> = asyn
   const { database, now } = c.var.deps;
   await markVisit(database.db, now());
   return ok(c, null);
+};
+
+export const addHandler: RouteHandler<typeof routes.add, AppBindings> = async (c) => {
+  const { database, registry, http, now } = c.var.deps;
+  const result = await addAppliedJob(c.req.valid("json"), {
+    database,
+    registry,
+    http,
+    logger,
+    now: now(),
+    signal: AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(READ_BUDGET_MS)]),
+  });
+  return ok(
+    c,
+    result.outcome === "needs_details"
+      ? { outcome: result.outcome, job: null, earlierAppliedAt: null }
+      : { ...result, earlierAppliedAt: isoOrNull(result.earlierAppliedAt) },
+  );
 };
 
 export const setStateHandler: RouteHandler<typeof routes.setState, AppBindings> = async (c) => {

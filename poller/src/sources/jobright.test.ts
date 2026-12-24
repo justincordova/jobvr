@@ -5,6 +5,7 @@ import {
   JOBRIGHT_URL,
   jobright,
   jobrightDetail,
+  jobrightJob,
   parseLocations,
   parsePostedDate,
 } from "./jobright";
@@ -168,5 +169,58 @@ describe("jobright job page", () => {
       }),
     );
     expect(hourly).toEqual({ description: "" });
+  });
+});
+
+describe("jobright job by link", () => {
+  const id = "6afcd0bbe8a9612f4e0dbd32";
+  const url = `https://jobright.ai/jobs/info/${id}`;
+  const page = (dataSource: unknown) =>
+    `<script id="__NEXT_DATA__" type="application/json">${JSON.stringify({
+      props: { pageProps: { dataSource } },
+    })}</script>`;
+  const full = page({
+    jobResult: {
+      jobTitle: "Software Developer (C#/.Net)",
+      jobLocations: ["Round Rock, TX", "Austin, TX"],
+      publishTime: "2026-12-24 05:51:39",
+      jobSummary: "Emerson is hiring.",
+    },
+    companyResult: { companyName: "Emerson" },
+  });
+  const check = "<title>Security check | Jobright</title>";
+
+  it("reads the id from a pasted link", () => {
+    expect(jobright.jobIdInLink?.(`${url}?utm_source=share`)).toBe(id);
+    expect(jobright.jobIdInLink?.(`https://www.jobright.ai/jobs/info/${id}`)).toBe(id);
+    expect(jobright.jobIdInLink?.("https://jobright.ai/jobs/recommend")).toBeNull();
+    expect(jobright.jobIdInLink?.(`https://example.com/?u=${url}`)).toBeNull();
+  });
+
+  it("reads the whole job from its page", async () => {
+    const { http } = fakeHttp({ [url]: ok(full) });
+    expect(await jobright.fetchJob?.(id, { http })).toMatchObject({
+      sourceJobId: id,
+      companyName: "Emerson",
+      title: "Software Developer (C#/.Net)",
+      locations: ["Round Rock, TX", "Austin, TX"],
+      url,
+      postedAt: new Date("2026-12-24T00:00:00Z"),
+      description: "Emerson is hiring.",
+    });
+  });
+
+  it("falls back to the public list behind a security check or a 403", async () => {
+    for (const reply of [ok(check), { error: 403 }]) {
+      const { http } = fakeHttp({ [url]: reply, [JOBRIGHT_URL]: ok(fixture) });
+      expect(await jobright.fetchJob?.(id, { http })).toMatchObject({ companyName: "Amazon" });
+    }
+  });
+
+  it("is null when neither has it, or the page lacks a company", async () => {
+    const other = "https://jobright.ai/jobs/info/abc";
+    const { http } = fakeHttp({ [other]: ok(check), [JOBRIGHT_URL]: ok(fixture) });
+    expect(await jobright.fetchJob?.("abc", { http })).toBeNull();
+    expect(jobrightJob(page({ jobResult: { jobTitle: "Dev" } }), id, new Date())).toBeNull();
   });
 });

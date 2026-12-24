@@ -1,4 +1,11 @@
-import { HttpError, type JobDetail, type SourceAdapter, validateItems } from "@jobvr/core";
+import {
+  HttpError,
+  type JobDetail,
+  type SourceAdapter,
+  type SourceJob,
+  SourceJobSchema,
+  validateItems,
+} from "@jobvr/core";
 import { z } from "zod";
 import { cellLink, cellText, parseTables, type TableRow, withoutTracking } from "./markdown";
 import { REMOTE_US } from "./shared";
@@ -34,7 +41,8 @@ export const parsePostedDate = (raw: string, now: Date): Date => {
 
 /** The job id in a jobright.ai/jobs/info/<id> link. */
 const jobId = (url: string): string | null =>
-  /^https:\/\/jobright\.ai\/jobs\/info\/([0-9a-z]+)/i.exec(url)?.[1]?.toLowerCase() ?? null;
+  /^https?:\/\/(?:www\.)?jobright\.ai\/jobs\/info\/([0-9a-z]+)/i.exec(url)?.[1]?.toLowerCase() ??
+  null;
 
 /** A row's job id from its title link, so a row that fails validation doesn't close its job. */
 const rowId = (row: unknown): string | null => {
@@ -74,6 +82,23 @@ const jsonObject = (raw: unknown): Record<string, unknown> => {
 const section = (heading: string, lines: readonly string[]) =>
   lines.length > 0 ? [`${heading}:`, ...lines.map((l) => l.trim())].join("\n") : "";
 
+const jobPageUrl = (id: string) => `https://jobright.ai/jobs/info/${id}`;
+
+/** What a job page embeds (`__NEXT_DATA__`); null without a job (taken down, or a security check). */
+const pageData = (
+  html: string,
+): { job: Record<string, unknown>; company: Record<string, unknown> } | null => {
+  const m = /<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/.exec(html);
+  if (!m?.[1]) return null;
+  try {
+    const data = JSON.parse(m[1])?.props?.pageProps?.dataSource;
+    const job = data?.jobResult;
+    return job && typeof job === "object" ? { job, company: data.companyResult ?? {} } : null;
+  } catch {
+    return null;
+  }
+};
+
 /**
  * The job page's text, from the data the page embeds (`__NEXT_DATA__`):
  * summary, responsibilities, qualifications and the years asked for, so list
@@ -81,15 +106,8 @@ const section = (heading: string, lines: readonly string[]) =>
  * the page has no job (taken down).
  */
 export const jobrightDetail = (html: string): JobDetail | null => {
-  const m = /<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/.exec(html);
-  if (!m?.[1]) return null;
-  let job: Record<string, unknown> | undefined;
-  try {
-    job = JSON.parse(m[1])?.props?.pageProps?.dataSource?.jobResult;
-  } catch {
-    return null;
-  }
-  if (!job || typeof job !== "object") return null;
+  const job = pageData(html)?.job;
+  if (!job) return null;
   const quals = jsonObject(job.qualifications);
   const detail = jsonObject(job.detailQualifications);
   const mustHave = (detail.mustHave ?? {}) as Record<string, unknown>;
@@ -118,6 +136,26 @@ export const jobrightDetail = (html: string): JobDetail | null => {
       min > 0 &&
       max >= min && { salary: { currency: "USD", interval: "year" as const, min, max } }),
   };
+};
+
+/** The whole job from its page; null when the page has none or lacks its title or company. */
+export const jobrightJob = (html: string, id: string, now: Date): SourceJob | null => {
+  const data = pageData(html);
+  if (!data) return null;
+  const day = /^\d{4}-\d{2}-\d{2}/.exec(String(data.job.publishTime ?? ""))?.[0];
+  const parsed = SourceJobSchema.safeParse({
+    source: "jobright",
+    sourceJobId: id,
+    companyName: data.company.companyName,
+    title: data.job.jobTitle,
+    locations: jsonList(data.job.jobLocations),
+    url: jobPageUrl(id),
+    postedAt: day ? new Date(`${day}T00:00:00Z`) : now,
+    postedAtPrecision: "day",
+    meta: { category: "Software Engineering" },
+    ...jobrightDetail(html),
+  });
+  return parsed.success ? parsed.data : null;
 };
 
 /**
@@ -199,14 +237,29 @@ export const jobright: SourceAdapter = {
 
   async fetchDetail(_slug, sourceJobId, ctx): Promise<JobDetail | null> {
     try {
-      const res = await ctx.http.getText(`https://jobright.ai/jobs/info/${sourceJobId}`, {
-        signal: ctx.signal,
-      });
+      const res = await ctx.http.getText(jobPageUrl(sourceJobId), { signal: ctx.signal });
       return res.status === "ok" ? jobrightDetail(res.data) : null;
     } catch (err) {
       // Some pages are gone (404) or locked (403, while others still load): nothing to read
       if (err instanceof HttpError && (err.status === 404 || err.status === 403)) return null;
       throw err;
     }
+  },
+
+  jobIdInLink: jobId,
+
+  async fetchJob(sourceJobId, ctx): Promise<SourceJob | null> {
+    try {
+      const res = await ctx.http.getText(jobPageUrl(sourceJobId), { signal: ctx.signal });
+      const job = res.status === "ok" ? jobrightJob(res.data, sourceJobId, new Date()) : null;
+      if (job) return job;
+    } catch (err) {
+      if (!(err instanceof HttpError)) throw err;
+    }
+    // Jobright sometimes answers with a security check: its public list may still name the job
+    const list = await jobright.fetch(ctx);
+    return list.status === "ok"
+      ? (list.jobs.find((j) => j.sourceJobId === sourceJobId) ?? null)
+      : null;
   },
 };

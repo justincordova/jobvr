@@ -221,7 +221,7 @@ const existsInDb = async (p: PreparedListing, ctx: ProcessContext): Promise<bool
 };
 
 /** Long enough for any real posting; a runaway one can't bloat the table. */
-const DESCRIPTION_MAX = 20_000;
+export const DESCRIPTION_MAX = 20_000;
 const storedDescription = (p: PreparedListing): string | null => {
   const text = p.listing.description?.trim();
   return text ? text.slice(0, DESCRIPTION_MAX) : null;

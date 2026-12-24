@@ -1,3 +1,4 @@
+import { shortDate } from '@/lib/format'
 import type { Job } from '@/lib/types'
 
 const REMOTE_US = 'Remote - US'
@@ -36,3 +37,21 @@ export const isFresh = (job: Job) =>
 
 /** Under three days reads bright, older fades. */
 export const ageColor = (iso: string) => (hoursSince(iso) < 72 ? 'text-fg' : 'text-faint')
+
+const ADDED = {
+  added: 'Added to Applied',
+  marked: 'Already in jobvr, now marked applied',
+  already: 'Already in Applied',
+} as const
+
+/** What adding a job by link did, and whether you'd applied to the same title there before. */
+export const addedMessage = (
+  outcome: keyof typeof ADDED,
+  job: Pick<Job, 'title' | 'companyName'>,
+  earlierAppliedAt: string | null,
+) =>
+  `${ADDED[outcome]}: ${job.title} at ${job.companyName}${
+    earlierAppliedAt
+      ? `. You also applied to this title there on ${shortDate(earlierAppliedAt)}`
+      : ''
+  }`

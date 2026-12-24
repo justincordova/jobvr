@@ -356,6 +356,31 @@ describe("jobs routes", () => {
   });
 });
 
+describe("adding a job by link", () => {
+  const url = "https://jobright.ai/jobs/info/6afcd0bbe8a9612f4e0dbd32";
+
+  it("asks for details when the page can't be read, then lists the job as applied", async () => {
+    const asked = await client.api.jobs.add.$post({ json: { url } });
+    expect(asked.status).toBe(200);
+    expect(await asked.json()).toMatchObject({ data: { outcome: "needs_details", job: null } });
+
+    const details = { companyName: "Emerson", title: "Software Developer" };
+    const added = await client.api.jobs.add.$post({ json: { url, details } });
+    expect(await added.json()).toMatchObject({
+      data: { outcome: "added", job: { companyName: "Emerson" }, earlierAppliedAt: null },
+    });
+    const list = await client.api.jobs.$get({ query: { view: "applied" } });
+    expect(await list.json()).toMatchObject({
+      data: { jobs: [{ title: "Software Developer", appliedAt: ctx.clock.toISOString() }] },
+    });
+  });
+
+  it("refuses links to other sites", async () => {
+    const res = await client.api.jobs.add.$post({ json: { url: "https://example.com/jobs/1" } });
+    expect(res.status).toBe(400);
+  });
+});
+
 describe("companies routes", () => {
   it("creates with defaults, rejects duplicates and bad ATS, and resets health on slug change", async () => {
     const res = await client.api.companies.$post({

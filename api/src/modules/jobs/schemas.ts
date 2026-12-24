@@ -110,3 +110,32 @@ export const JobParams = z.object({
 });
 
 export const JobStateBody = z.object({ state: z.enum(JOB_STATES) }).openapi("JobStateBody");
+
+export const AddJobBody = z
+  .object({
+    url: z
+      .string()
+      .trim()
+      .min(1)
+      .max(2000)
+      .openapi({ example: "https://jobright.ai/jobs/info/6afcd0bbe8a9612f4e0dbd32" }),
+    /** Typed in by hand after a `needs_details` answer. */
+    details: z
+      .object({
+        companyName: z.string().trim().min(1).max(200),
+        title: z.string().trim().min(1).max(300),
+        location: z.string().trim().max(200).optional(),
+      })
+      .optional(),
+  })
+  .openapi("AddJobBody");
+
+export const AddJobResponse = envelope(
+  z.object({
+    /** `needs_details`: the page couldn't be read, nothing was saved; send `details` too. */
+    outcome: z.enum(["added", "marked", "already", "needs_details"]),
+    job: z.object({ id: z.string(), title: z.string(), companyName: z.string() }).nullable(),
+    /** When you last applied to the same title at this company, through another posting. */
+    earlierAppliedAt: isoNullable,
+  }),
+);

@@ -9,6 +9,7 @@ import {
   Send,
   type Icon,
   Briefcase,
+  Plus,
 } from '@/components/icons'
 import { useCallback, useEffect, useState } from 'react'
 import type { Tone } from '@/components/icon-tile'
@@ -17,6 +18,7 @@ import { Button } from '@/components/ui/button'
 import { api, queryKeys, unwrap } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import type { Job } from '@/lib/types'
+import { AddJobDialog } from './add-job-dialog'
 import { FEED_GRID } from './columns'
 import { FilterBar } from './filter-bar'
 import { JobDetailsDialog } from './job-details'
@@ -106,6 +108,7 @@ export function JobsPage() {
 function JobList({ search }: { search: FeedSearch }) {
   const navigate = useNavigate()
   const [helpOpen, setHelpOpen] = useState(false)
+  const [adding, setAdding] = useState(false)
   const [detailsId, setDetailsId] = useState<string | null>(null)
   const baseQuery = toJobQuery(search)
   const view = search.view ?? 'feed'
@@ -202,19 +205,27 @@ function JobList({ search }: { search: FeedSearch }) {
           )
         }
         actions={
-          <button
-            type="button"
-            onClick={() => setHelpOpen(true)}
-            className="hidden items-center gap-1.5 rounded-md px-2 py-1 text-xs text-faint transition-colors hover:bg-raised hover:text-fg pointer-fine:inline-flex"
-          >
-            <Keyboard className="size-3.5" />
-            Shortcuts
-            <kbd className="rounded-sm border border-line-strong px-1 font-mono text-[0.65rem]">
-              ?
-            </kbd>
-          </button>
+          <>
+            <button
+              type="button"
+              onClick={() => setHelpOpen(true)}
+              className="hidden items-center gap-1.5 rounded-md px-2 py-1 text-xs text-faint transition-colors hover:bg-raised hover:text-fg pointer-fine:inline-flex"
+            >
+              <Keyboard className="size-3.5" />
+              Shortcuts
+              <kbd className="rounded-sm border border-line-strong px-1 font-mono text-[0.65rem]">
+                ?
+              </kbd>
+            </button>
+            {view === 'applied' && (
+              <Button variant="primary" onClick={() => setAdding(true)}>
+                <Plus /> Add job
+              </Button>
+            )}
+          </>
         }
       />
+      <AddJobDialog open={adding} onOpenChange={setAdding} />
       <ShortcutsDialog open={helpOpen} onOpenChange={setHelpOpen} />
       {(settings.data?.sourceOutages.length ?? 0) > 0 && (
         <p

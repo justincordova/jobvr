@@ -149,7 +149,7 @@ type RoleFields = Pick<JobRecord, "companyId" | "companyName" | "title" | "locat
  * cohort's dates ("Specialist Programmer (Dec 2025-Aug 2027)"), "[2026]", "New Grad
  * 2026" or a requisition number. "(Backend)" stays, so specialties stay apart.
  */
-const roleBase = (j: RoleFields): string => {
+export const roleBase = (j: RoleFields): string => {
   const title = titleWords(j.title.replace(/\([^)]*\d[^)]*\)|\[[^\]]*\d[^\]]*\]/g, " "))
     .filter((t) => !/^20\d\d$/.test(t))
     .join(" ");

@@ -2,6 +2,7 @@ import { createRoute } from "@hono/zod-openapi";
 import {
   bodyErrors,
   commonErrors,
+  conflict,
   json,
   NullResponse,
   notFound,
@@ -9,6 +10,8 @@ import {
   writeErrors,
 } from "@/lib/routes";
 import {
+  AddJobBody,
+  AddJobResponse,
   JobDetailsResponse,
   JobListQuery,
   JobListResponse,
@@ -53,6 +56,23 @@ export const visit = createRoute({
   summary: "Record a feed visit (for 'new since last visit')",
   responses: {
     200: json(NullResponse, "Visit recorded"),
+    ...writeErrors,
+    ...commonErrors,
+  },
+});
+
+export const add = createRoute({
+  operationId: "addAppliedJob",
+  method: "post",
+  path: "/add",
+  tags,
+  summary: "Add a job you applied to from its link",
+  request: { body: { ...json(AddJobBody, "The job's link"), required: true } },
+  responses: {
+    200: json(AddJobResponse, "What was added or marked"),
+    400: validationError,
+    409: conflict,
+    ...bodyErrors,
     ...writeErrors,
     ...commonErrors,
   },
