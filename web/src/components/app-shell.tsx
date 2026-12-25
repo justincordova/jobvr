@@ -1,37 +1,10 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Outlet, useRouterState } from '@tanstack/react-router'
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 import { ScrollNav } from '@/components/scroll-nav'
 import { useApplyPrompt } from '@/features/feed/use-apply-prompt'
-import { JOB_STATE_KEY } from '@/features/feed/use-job-actions'
-import { api, queryKeys, unwrap } from '@/lib/api'
 import { useMedia } from '@/lib/use-media'
+import { useRefreshAfterPoll } from '@/lib/use-refresh-after-poll'
 import { Sidebar, TabBar, TopBar, useCurrentPage } from './nav'
-
-/**
- * Job lists refetch when a poll finishes (seen through the settings check the
- * poll status already makes every minute), not on a timer: nothing changes between polls.
- */
-function useRefreshAfterPoll() {
-  const qc = useQueryClient()
-  const { data } = useQuery({
-    queryKey: queryKeys.settings,
-    queryFn: () => unwrap(api.api.settings.$get()),
-    refetchInterval: 60_000,
-  })
-  const finished = data?.lastPollOkAt
-  const seen = useRef(finished)
-  useEffect(() => {
-    if (finished && seen.current && finished !== seen.current) {
-      void qc.invalidateQueries({ queryKey: queryKeys.postings })
-      // A save or hide on its way would flash back; its own settling refetches anyway
-      if (qc.isMutating({ mutationKey: JOB_STATE_KEY }) === 0) {
-        void qc.invalidateQueries({ queryKey: queryKeys.allJobs })
-      }
-    }
-    seen.current = finished
-  }, [finished, qc])
-}
 
 export function AppShell() {
   const pathname = useRouterState({ select: (s) => s.location.pathname })

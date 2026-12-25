@@ -31,6 +31,11 @@ export function noteWrite() {
 type JsonOf<R> = R extends { json(): Promise<infer J> } ? J : never
 export type DataOf<R> = Extract<JsonOf<R>, { success: true }> extends { data: infer D } ? D : never
 
+let lastSavedCopy = Number.NEGATIVE_INFINITY
+
+/** Whether any read since `time` got the service worker's saved copy, so what's shown may be old. */
+export const savedCopySince = (time: number) => lastSavedCopy >= time
+
 /** Awaits an RPC call and returns `data`, throwing ApiError for error envelopes. */
 export async function unwrap<R extends { json(): Promise<unknown>; status: number }>(
   call: Promise<R>,
@@ -44,6 +49,7 @@ export async function unwrap<R extends { json(): Promise<unknown>; status: numbe
   const headers = (res as unknown as { headers?: Headers }).headers
   const fromCache = headers?.get('X-Jobvr-Offline') === '1'
   noteResponse(fromCache)
+  if (fromCache) lastSavedCopy = Date.now()
   if (fromCache && Date.now() - lastWrite < FRESH_WRITE_MS) {
     throw new ApiError(0, UNREACHABLE)
   }
